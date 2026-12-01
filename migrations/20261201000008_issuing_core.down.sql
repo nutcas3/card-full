@@ -1,0 +1,6 @@
+DROP TABLE IF EXISTS cards;
+DROP TABLE IF EXISTS card_programs;
+DROP TABLE IF EXISTS parties;
+DROP TYPE IF EXISTS card_status;
+DROP TYPE IF EXISTS kyc_status;
+DROP TYPE IF EXISTS party_type;
