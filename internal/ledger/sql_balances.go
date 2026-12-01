@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
@@ -46,7 +47,7 @@ func accountBalance(ctx context.Context, conn bun.IConn, account Account) (decim
 	return signed, nil
 }
 
-func activeHoldAmount(ctx context.Context, conn bun.IConn, accountID string, at interface{}) (decimal.Decimal, error) {
+func activeHoldAmount(ctx context.Context, conn bun.IConn, accountID string, at time.Time) (decimal.Decimal, error) {
 	var held decimal.Decimal
 	if err := conn.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(amount), 0)
