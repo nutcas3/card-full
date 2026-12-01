@@ -12,6 +12,12 @@ import (
 
 func newTestSQLService(t *testing.T) *ledger.SQLService {
 	t.Helper()
+	service, _ := newTestLedger(t)
+	return service
+}
+
+func newTestLedger(t *testing.T) (*ledger.SQLService, database.Service) {
+	t.Helper()
 
 	db := database.NewWithDSN(testutil.StartPostgres(t))
 	t.Cleanup(func() {
@@ -22,7 +28,7 @@ func newTestSQLService(t *testing.T) *ledger.SQLService {
 	if err := database.RunMigrations(context.Background(), db, "../../migrations"); err != nil {
 		t.Fatalf("run migrations: %v", err)
 	}
-	return ledger.NewSQLService(db.DB())
+	return ledger.NewSQLService(db.DB()), db
 }
 
 func TestSQLServiceCreateAndGetAsset(t *testing.T) {
