@@ -90,6 +90,8 @@ type Calculation struct {
 }
 
 type RulePackage struct {
+	Checksum      string     `json:"checksum,omitempty" yaml:"-"`
+	SourceFile    string     `json:"source_file,omitempty" yaml:"-"`
 	Package       string     `json:"package" yaml:"package"`
 	Version       string     `json:"version" yaml:"version"`
 	Jurisdiction  string     `json:"jurisdiction" yaml:"jurisdiction"`
