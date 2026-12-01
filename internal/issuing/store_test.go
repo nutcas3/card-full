@@ -13,6 +13,7 @@ import (
 )
 
 type fixture struct {
+	db       database.Service
 	programs *issuing.SQLStore
 	parties  *cardholder.SQLStore
 	program  issuing.Program
@@ -62,7 +63,7 @@ func newFixture(t *testing.T) fixture {
 	if err != nil {
 		t.Fatalf("create program: %v", err)
 	}
-	return fixture{programs: programs, parties: parties, program: program, party: party, account: account}
+	return fixture{db: db, programs: programs, parties: parties, program: program, party: party, account: account}
 }
 
 func validCardInput(f fixture) issuing.CreateCardInput {
