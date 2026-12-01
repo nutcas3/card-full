@@ -1,0 +1,14 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+best-practice.md
+bin
+main
+api
+coverage.out
+*.test
+*.log
+.DS_Store
