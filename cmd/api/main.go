@@ -68,7 +68,7 @@ func main() {
 		log.Fatalf("load tax rule packages: %v", err)
 	}
 
-	apiServer := server.NewServer(cfg, server.Dependencies{Database: db, TaxEngine: taxEngine})
+	apiServer := server.NewServer(cfg, server.Dependencies{Database: db, TaxEngine: taxEngine, TaxStore: tax.NewSQLStore(db.DB())})
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)

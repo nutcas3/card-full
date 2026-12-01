@@ -10,6 +10,10 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+type LiabilityReader interface {
+	Liabilities(ctx context.Context, filter LiabilityFilter) ([]LiabilitySummary, error)
+}
+
 type LiabilityFilter struct {
 	MerchantID string
 	Currency   string

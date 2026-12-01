@@ -15,6 +15,7 @@ import (
 type Dependencies struct {
 	Database  database.Service
 	TaxEngine tax.Engine
+	TaxStore  tax.LiabilityReader
 }
 
 type Server struct {
@@ -22,6 +23,7 @@ type Server struct {
 	cfg  config.Config
 
 	taxEngine tax.Engine
+	taxStore  tax.LiabilityReader
 
 	db database.Service
 }
@@ -37,6 +39,7 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 		port:      cfg.Port,
 		cfg:       cfg,
 		taxEngine: deps.TaxEngine,
+		taxStore:  deps.TaxStore,
 		db:        deps.Database,
 	}
 

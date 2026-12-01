@@ -13,6 +13,10 @@ type taxPackagesResponse struct {
 	Items []tax.PackageInfo `json:"items"`
 }
 
+type taxLiabilitiesResponse struct {
+	Items []tax.LiabilitySummary `json:"items"`
+}
+
 type taxReloadResponse struct {
 	Items      []tax.PackageInfo `json:"items"`
 	ReloadedAt time.Time         `json:"reloaded_at"`
@@ -22,7 +26,7 @@ func (s *Server) taxRoute(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/tax/calculations/preview", s.previewTaxCalculation)
 	mux.HandleFunc("GET /api/v1/tax/packages", s.listTaxPackages)
 	mux.HandleFunc("POST /api/v1/tax/packages/reload", s.reloadTaxPackages)
-	mux.Handle("GET /api/v1/tax/liabilities", platformhttp.NotImplemented("tax liability reporting"))
+	mux.HandleFunc("GET /api/v1/tax/liabilities", s.listTaxLiabilities)
 }
 
 func (s *Server) previewTaxCalculation(w http.ResponseWriter, r *http.Request) {
@@ -70,9 +74,46 @@ func (s *Server) reloadTaxPackages(w http.ResponseWriter, r *http.Request) {
 	platformhttp.WriteJSON(w, http.StatusOK, taxReloadResponse{Items: packages, ReloadedAt: time.Now().UTC()})
 }
 
+func (s *Server) listTaxLiabilities(w http.ResponseWriter, r *http.Request) {
+	if s.taxStore == nil {
+		platformhttp.WriteError(w, http.StatusNotImplemented, "tax liability reporting is not configured", nil)
+		return
+	}
+	query := r.URL.Query()
+	filter := tax.LiabilityFilter{
+		MerchantID: query.Get("merchant_id"),
+		Currency:   query.Get("currency"),
+	}
+	if raw := query.Get("from"); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			platformhttp.WriteErrorCode(w, http.StatusBadRequest, "invalid_timestamp", "from must be an RFC3339 timestamp", nil)
+			return
+		}
+		parsed = parsed.UTC()
+		filter.From = &parsed
+	}
+	if raw := query.Get("to"); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			platformhttp.WriteErrorCode(w, http.StatusBadRequest, "invalid_timestamp", "to must be an RFC3339 timestamp", nil)
+			return
+		}
+		parsed = parsed.UTC()
+		filter.To = &parsed
+	}
+
+	summaries, err := s.taxStore.Liabilities(r.Context(), filter)
+	if err != nil {
+		writeTaxError(w, err)
+		return
+	}
+	platformhttp.WriteJSON(w, http.StatusOK, taxLiabilitiesResponse{Items: summaries})
+}
+
 func writeTaxError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, tax.ErrInvalidContext), errors.Is(err, tax.ErrInvalidAmount):
+	case errors.Is(err, tax.ErrInvalidContext), errors.Is(err, tax.ErrInvalidAmount), errors.Is(err, tax.ErrInvalidCalculation):
 		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid tax calculation input", err.Error())
 	case errors.Is(err, tax.ErrNotImplemented):
 		platformhttp.WriteError(w, http.StatusNotImplemented, "tax engine is not configured", nil)
