@@ -11,6 +11,7 @@ import (
 	"full_card/internal/config"
 	"full_card/internal/database"
 	"full_card/internal/server"
+	"full_card/internal/tax"
 )
 
 func gracefulShutdown(apiServer *http.Server, done chan bool, cfg config.Config) {
@@ -62,7 +63,12 @@ func main() {
 		return
 	}
 
-	apiServer := server.NewServer(cfg, server.Dependencies{Database: db})
+	taxEngine, err := tax.NewFileEngine(cfg.TaxRulesPath)
+	if err != nil {
+		log.Fatalf("load tax rule packages: %v", err)
+	}
+
+	apiServer := server.NewServer(cfg, server.Dependencies{Database: db, TaxEngine: taxEngine})
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)
