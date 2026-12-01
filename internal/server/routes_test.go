@@ -35,7 +35,7 @@ func TestPlaceholderRouteReturnsNotImplemented(t *testing.T) {
 	server := httptest.NewServer(s.Routes())
 	defer server.Close()
 
-	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/tax/calculations/preview", nil)
+	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/tax/liabilities", nil)
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
