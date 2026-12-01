@@ -15,7 +15,7 @@ func TestNotImplemented(t *testing.T) {
 	if recorder.Code != http.StatusNotImplemented {
 		t.Fatalf("expected status 501, got %d", recorder.Code)
 	}
-	expected := `{"error":"test feature is not implemented yet"}`
+	expected := `{"error":{"code":"not_implemented","message":"test feature is not implemented yet"}}`
 	if recorder.Body.String() != expected {
 		t.Fatalf("expected body %s, got %s", expected, recorder.Body.String())
 	}

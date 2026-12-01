@@ -25,7 +25,11 @@ func (s *Server) Routes() http.Handler {
 	s.reconciliationRoute(mux)
 	s.ledgerRoute(mux)
 
-	return s.corsMiddleware(mux)
+	return platformhttp.Chain(
+		s.corsMiddleware(mux),
+		platformhttp.RequestID,
+		platformhttp.SecurityHeaders,
+	)
 }
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
