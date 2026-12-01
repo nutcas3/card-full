@@ -27,6 +27,7 @@ func ParseRulePackage(payload []byte, sourceFile string) (RulePackage, error) {
 
 	pkg.Checksum = RulePackageChecksum(payload)
 	pkg.SourceFile = sourceFile
+	pkg.Payload = append([]byte(nil), payload...)
 	if err := ValidateRulePackage(pkg); err != nil {
 		return RulePackage{}, err
 	}
