@@ -30,6 +30,19 @@ rules:
     conditions:
       provider_country: KE
       merchant_resident: true
+  - id: ke.processing-fee.wht.nonresident
+    applies_to: ACQUIRING_MDR
+    tax_type: WHT
+    classification: WHT_NON_RESIDENT
+    rate: "0.20"
+    base: FEE_GROSS
+    rounding: HALF_UP
+    liability_direction: WITHHELD
+    remittance_target: KRA
+    priority: 100
+    conditions:
+      provider_country: KE
+      merchant_resident: false
   - id: ke.scheme-royalty.nonresident.wht
     applies_to: SCHEME_ROYALTY
     tax_type: ROYALTY

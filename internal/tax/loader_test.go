@@ -39,6 +39,7 @@ func TestLoadRulePackagesSortsDeterministically(t *testing.T) {
 	}
 	expectedOrder := []string{
 		"ke.gateway-fee.vat.standard",
+		"ke.processing-fee.wht.nonresident",
 		"ke.scheme-royalty.nonresident.wht",
 		"ke.processing-fee.wht.resident",
 	}
@@ -90,6 +91,7 @@ func TestLoadRulePackagesSupersedesOpenEndedVersion(t *testing.T) {
 	second = strings.Replace(second, `effective_from: "2026-07-01T00:00:00Z"`, `effective_from: "2026-08-01T00:00:00Z"`, 1)
 	second = strings.Replace(second, `ke.gateway-fee.vat.standard`, `ke.gateway-fee.vat.standard.v2`, 1)
 	second = strings.Replace(second, `ke.processing-fee.wht.resident`, `ke.processing-fee.wht.resident.v2`, 1)
+	second = strings.Replace(second, `ke.processing-fee.wht.nonresident`, `ke.processing-fee.wht.nonresident.v2`, 1)
 	second = strings.Replace(second, `ke.scheme-royalty.nonresident.wht`, `ke.scheme-royalty.nonresident.wht.v2`, 1)
 	writeRulePackage(t, directory, "a.yaml", first)
 	writeRulePackage(t, directory, "b.yaml", second)
@@ -120,6 +122,7 @@ func TestLoadRulePackagesRejectsIdenticalEffectiveStarts(t *testing.T) {
 	second := strings.Replace(fixtureRulePackagePayload(t), `version: "2026.1"`, `version: "2026.2"`, 1)
 	second = strings.Replace(second, `ke.gateway-fee.vat.standard`, `ke.gateway-fee.vat.standard.v2`, 1)
 	second = strings.Replace(second, `ke.processing-fee.wht.resident`, `ke.processing-fee.wht.resident.v2`, 1)
+	second = strings.Replace(second, `ke.processing-fee.wht.nonresident`, `ke.processing-fee.wht.nonresident.v2`, 1)
 	second = strings.Replace(second, `ke.scheme-royalty.nonresident.wht`, `ke.scheme-royalty.nonresident.wht.v2`, 1)
 	writeRulePackage(t, directory, "a.yaml", first)
 	writeRulePackage(t, directory, "b.yaml", second)

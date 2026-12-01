@@ -30,8 +30,8 @@ func TestParseRulePackageFixture(t *testing.T) {
 	if !pkg.EffectiveFrom.Equal(expectedFrom) {
 		t.Fatalf("unexpected effective_from %s", pkg.EffectiveFrom)
 	}
-	if len(pkg.Rules) != 3 {
-		t.Fatalf("expected three rules, got %d", len(pkg.Rules))
+	if len(pkg.Rules) != 4 {
+		t.Fatalf("expected four rules, got %d", len(pkg.Rules))
 	}
 	if !pkg.Rules[0].Rate.Equal(decimal.NewFromFloat(0.16)) {
 		t.Fatalf("unexpected VAT rate %s", pkg.Rules[0].Rate)

@@ -59,7 +59,7 @@ func TestFileEngineCalculateGatewayVAT(t *testing.T) {
 	if item.LiabilityDirection != LiabilityDirectionCollected || item.RemittanceTarget != "KRA" {
 		t.Fatalf("unexpected liability fields: %+v", item)
 	}
-	if len(calculation.Trace) != 3 {
+	if len(calculation.Trace) != 4 {
 		t.Fatalf("expected all active rules to have evaluation trace, got %+v", calculation.Trace)
 	}
 }
@@ -82,6 +82,26 @@ func TestFileEngineCalculateResidentWHT(t *testing.T) {
 	}
 	if item.LiabilityDirection != LiabilityDirectionWithheld {
 		t.Fatalf("unexpected liability direction: %+v", item)
+	}
+}
+
+func TestFileEngineCalculateNonResidentWHT(t *testing.T) {
+	engine, err := NewFileEngine("../../configs/tax_rules")
+	if err != nil {
+		t.Fatalf("create engine: %v", err)
+	}
+	input := testTaxContext(FeeNatureAcquiringMDR, "200.00")
+	input.MerchantResident = false
+	calculation, err := engine.Calculate(context.Background(), input)
+	if err != nil {
+		t.Fatalf("calculate tax: %v", err)
+	}
+	if len(calculation.Items) != 1 {
+		t.Fatalf("expected one tax item, got %+v", calculation.Items)
+	}
+	item := calculation.Items[0]
+	if item.RuleID != "ke.processing-fee.wht.nonresident" || !item.Amount.Equal(decimal.NewFromInt(40)) {
+		t.Fatalf("unexpected non-resident WHT item: %+v", item)
 	}
 }
 
