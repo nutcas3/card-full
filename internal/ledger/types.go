@@ -125,7 +125,9 @@ type Hold struct {
 	ExpiresAt              *time.Time      `json:"expires_at,omitempty"`
 	CapturedJournalEntryID string          `json:"captured_journal_entry_id,omitempty"`
 	ReleaseJournalEntryID  string          `json:"release_journal_entry_id,omitempty"`
+	RequestHash            string          `json:"request_hash,omitempty"`
 	Metadata               map[string]any  `json:"metadata,omitempty"`
 	CreatedAt              time.Time       `json:"created_at,omitempty"`
 	UpdatedAt              time.Time       `json:"updated_at,omitempty"`
+	ReleasedAt             *time.Time      `json:"released_at,omitempty"`
 }

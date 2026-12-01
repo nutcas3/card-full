@@ -55,3 +55,30 @@ func journalRequestHash(entry JournalEntry, postings []Posting) string {
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
+
+type holdHashPayload struct {
+	AccountID     string         `json:"account_id"`
+	AssetCode     string         `json:"asset_code"`
+	Amount        string         `json:"amount"`
+	ReferenceType string         `json:"reference_type,omitempty"`
+	ReferenceID   string         `json:"reference_id,omitempty"`
+	ExpiresAt     string         `json:"expires_at,omitempty"`
+	Metadata      map[string]any `json:"metadata,omitempty"`
+}
+
+func holdRequestHash(hold Hold) string {
+	payload := holdHashPayload{
+		AccountID:     hold.AccountID,
+		AssetCode:     hold.AssetCode,
+		Amount:        hold.Amount.String(),
+		ReferenceType: hold.ReferenceType,
+		ReferenceID:   hold.ReferenceID,
+		Metadata:      hold.Metadata,
+	}
+	if hold.ExpiresAt != nil {
+		payload.ExpiresAt = hold.ExpiresAt.UTC().Format(time.RFC3339Nano)
+	}
+	encoded, _ := json.Marshal(payload)
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
