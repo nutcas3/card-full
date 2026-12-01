@@ -1,0 +1,42 @@
+package: ke-example-public-rules
+version: "2026.1"
+jurisdiction: KE
+effective_from: "2026-07-01T00:00:00Z"
+effective_to: null
+rules:
+  - id: ke.gateway-fee.vat.standard
+    applies_to: GATEWAY_FEE
+    tax_type: VAT
+    classification: VAT_STANDARD
+    rate: "0.16"
+    base: FEE_GROSS
+    liability_direction: COLLECTED
+    remittance_target: KRA
+    priority: 100
+    conditions:
+      provider_country: KE
+      merchant_resident: true
+  - id: ke.processing-fee.wht.resident
+    applies_to: ACQUIRING_MDR
+    tax_type: WHT
+    classification: WHT_PROFESSIONAL
+    rate: "0.05"
+    base: FEE_GROSS
+    liability_direction: WITHHELD
+    remittance_target: KRA
+    priority: 90
+    conditions:
+      provider_country: KE
+      merchant_resident: true
+  - id: ke.scheme-royalty.nonresident.wht
+    applies_to: SCHEME_ROYALTY
+    tax_type: ROYALTY
+    classification: ROYALTY
+    rate: "0.20"
+    base: FEE_GROSS
+    liability_direction: WITHHELD
+    remittance_target: KRA
+    priority: 100
+    conditions:
+      provider_country: KE
+      merchant_resident: false

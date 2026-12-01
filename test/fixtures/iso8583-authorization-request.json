@@ -1,0 +1,10 @@
+{
+  "mti": "0100",
+  "stan": "000001",
+  "rrn": "TEST00000001",
+  "amount": "000000010000",
+  "currency_code": "404",
+  "terminal_id": "T0000001",
+  "merchant_id": "M000000000001",
+  "pos_entry_mode": "072"
+}

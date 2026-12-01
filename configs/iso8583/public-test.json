@@ -1,0 +1,16 @@
+{
+  "name": "public-test-profile",
+  "version": "0.1.0",
+  "length_bytes": 2,
+  "fields": {
+    "2": "PAN token reference, variable length, never persisted in plaintext",
+    "3": "Processing code",
+    "4": "Transaction amount",
+    "11": "System trace audit number",
+    "37": "Retrieval reference number",
+    "41": "Terminal identifier",
+    "42": "Merchant identifier",
+    "49": "Currency code",
+    "55": "EMV data"
+  }
+}
