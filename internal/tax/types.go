@@ -25,6 +25,7 @@ const (
 type Context struct {
 	MerchantID        string            `json:"merchant_id"`
 	ProviderCountry   string            `json:"provider_country"`
+	MerchantCountry   string            `json:"merchant_country"`
 	IssuerCountry     string            `json:"issuer_country"`
 	AcquirerCountry   string            `json:"acquirer_country"`
 	CardholderCountry string            `json:"cardholder_country,omitempty"`

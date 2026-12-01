@@ -87,6 +87,9 @@ func ValidateContext(input Context) error {
 	if strings.TrimSpace(input.ProviderCountry) == "" {
 		return fmt.Errorf("%w: provider country is required", ErrInvalidContext)
 	}
+	if strings.TrimSpace(input.MerchantCountry) == "" {
+		return fmt.Errorf("%w: merchant country is required", ErrInvalidContext)
+	}
 	if strings.TrimSpace(input.AcquirerCountry) == "" {
 		return fmt.Errorf("%w: acquirer country is required", ErrInvalidContext)
 	}
@@ -113,7 +116,7 @@ func ValidateContext(input Context) error {
 
 func validateCondition(key string, value any) error {
 	switch key {
-	case "provider_country", "issuer_country", "acquirer_country", "cardholder_country", "currency":
+	case "provider_country", "merchant_country", "issuer_country", "acquirer_country", "cardholder_country", "currency":
 		if text, ok := value.(string); !ok || strings.TrimSpace(text) == "" {
 			return fmt.Errorf("%w: condition %s must be a non-empty string", ErrInvalidRule, key)
 		}
