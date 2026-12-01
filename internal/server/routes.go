@@ -68,11 +68,7 @@ func (s *Server) HelloWorldHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) healthHandler(w http.ResponseWriter, r *http.Request) {
-	if s.db == nil {
-		platformhttp.WriteError(w, http.StatusServiceUnavailable, "database dependency is not configured", nil)
-		return
-	}
-	platformhttp.WriteJSON(w, http.StatusOK, s.db.Health())
+	platformhttp.WriteJSON(w, http.StatusOK, map[string]string{"status": "up"})
 }
 
 func (s *Server) readinessHandler(w http.ResponseWriter, r *http.Request) {

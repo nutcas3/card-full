@@ -99,3 +99,33 @@ func TestFinancialLookupDoesNotRequireIdempotencyKey(t *testing.T) {
 		t.Fatalf("expected status 501, got %d", resp.StatusCode)
 	}
 }
+
+func TestHealthIsLivenessAndDoesNotRequireDatabase(t *testing.T) {
+	s := &Server{}
+	server := httptest.NewServer(s.Routes())
+	defer server.Close()
+
+	resp, err := http.Get(server.URL + "/health")
+	if err != nil {
+		t.Fatalf("perform request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+}
+
+func TestReadinessRequiresDatabaseDependency(t *testing.T) {
+	s := &Server{}
+	server := httptest.NewServer(s.Routes())
+	defer server.Close()
+
+	resp, err := http.Get(server.URL + "/ready")
+	if err != nil {
+		t.Fatalf("perform request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected status 503, got %d", resp.StatusCode)
+	}
+}
