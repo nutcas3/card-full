@@ -32,6 +32,7 @@ type Context struct {
 	AcquirerResident  bool              `json:"acquirer_resident"`
 	FeeNature         FeeNature         `json:"fee_nature"`
 	Amount            decimal.Decimal   `json:"amount"`
+	AmountScale       int32             `json:"amount_scale"`
 	Currency          string            `json:"currency"`
 	OccurredAt        time.Time         `json:"occurred_at"`
 	Metadata          map[string]string `json:"metadata,omitempty"`
@@ -72,10 +73,20 @@ type LineItem struct {
 	Trace              map[string]any     `json:"trace,omitempty"`
 }
 
+type EvaluationTrace struct {
+	RuleID          string   `json:"rule_id"`
+	PackageID       string   `json:"package_id"`
+	PackageVersion  string   `json:"package_version"`
+	PackageChecksum string   `json:"package_checksum,omitempty"`
+	Matched         bool     `json:"matched"`
+	Reasons         []string `json:"reasons,omitempty"`
+}
+
 type Calculation struct {
-	Items         []LineItem `json:"items"`
-	Evaluator     string     `json:"evaluator"`
-	InputChecksum string     `json:"input_checksum"`
+	Items         []LineItem        `json:"items"`
+	Trace         []EvaluationTrace `json:"trace"`
+	Evaluator     string            `json:"evaluator"`
+	InputChecksum string            `json:"input_checksum"`
 }
 
 type RulePackage struct {
@@ -87,22 +98,51 @@ type RulePackage struct {
 	Rules         []Rule     `json:"rules" yaml:"rules"`
 }
 
+type RuleBase string
+
+const (
+	RuleBaseFeeGross  RuleBase = "FEE_GROSS"
+	RuleBaseFeeNet    RuleBase = "FEE_NET"
+	RuleBaseInclusive RuleBase = "INCLUSIVE"
+	RuleBaseExclusive RuleBase = "EXCLUSIVE"
+)
+
+type RoundingMode string
+
+const (
+	RoundingHalfUp   RoundingMode = "HALF_UP"
+	RoundingHalfEven RoundingMode = "HALF_EVEN"
+	RoundingDown     RoundingMode = "DOWN"
+	RoundingUp       RoundingMode = "UP"
+)
+
 type Rule struct {
 	ID                 string             `json:"id" yaml:"id"`
 	AppliesTo          FeeNature          `json:"applies_to" yaml:"applies_to"`
 	TaxType            TaxType            `json:"tax_type" yaml:"tax_type"`
 	Classification     string             `json:"classification" yaml:"classification"`
 	Rate               decimal.Decimal    `json:"rate" yaml:"rate"`
-	Base               string             `json:"base" yaml:"base"`
+	Base               RuleBase           `json:"base" yaml:"base"`
+	Rounding           RoundingMode       `json:"rounding" yaml:"rounding"`
 	LiabilityDirection LiabilityDirection `json:"liability_direction" yaml:"liability_direction"`
 	RemittanceTarget   string             `json:"remittance_target" yaml:"remittance_target"`
 	Priority           int                `json:"priority" yaml:"priority"`
 	Conditions         map[string]any     `json:"conditions,omitempty" yaml:"conditions,omitempty"`
 }
 
+type PackageInfo struct {
+	Package       string     `json:"package"`
+	Version       string     `json:"version"`
+	Jurisdiction  string     `json:"jurisdiction"`
+	EffectiveFrom time.Time  `json:"effective_from"`
+	EffectiveTo   *time.Time `json:"effective_to,omitempty"`
+	Checksum      string     `json:"checksum"`
+}
+
 type Engine interface {
 	Calculate(ctx context.Context, input Context) (Calculation, error)
 	Reload(ctx context.Context) error
+	ActivePackages(ctx context.Context, at time.Time) ([]PackageInfo, error)
 }
 
 var ErrNotImplemented = errors.New("tax engine is not implemented yet")
@@ -115,4 +155,8 @@ func (StarterEngine) Calculate(context.Context, Context) (Calculation, error) {
 
 func (StarterEngine) Reload(context.Context) error {
 	return ErrNotImplemented
+}
+
+func (StarterEngine) ActivePackages(context.Context, time.Time) ([]PackageInfo, error) {
+	return nil, ErrNotImplemented
 }

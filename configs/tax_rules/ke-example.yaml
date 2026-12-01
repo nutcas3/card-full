@@ -10,6 +10,7 @@ rules:
     classification: VAT_STANDARD
     rate: "0.16"
     base: FEE_GROSS
+    rounding: HALF_UP
     liability_direction: COLLECTED
     remittance_target: KRA
     priority: 100
@@ -22,6 +23,7 @@ rules:
     classification: WHT_PROFESSIONAL
     rate: "0.05"
     base: FEE_GROSS
+    rounding: HALF_UP
     liability_direction: WITHHELD
     remittance_target: KRA
     priority: 90
@@ -34,6 +36,7 @@ rules:
     classification: ROYALTY
     rate: "0.20"
     base: FEE_GROSS
+    rounding: HALF_UP
     liability_direction: WITHHELD
     remittance_target: KRA
     priority: 100
