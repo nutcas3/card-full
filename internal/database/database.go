@@ -38,14 +38,21 @@ type service struct {
 }
 
 var (
-	database   = os.Getenv("BLUEPRINT_DB_DATABASE")
-	password   = os.Getenv("BLUEPRINT_DB_PASSWORD")
-	username   = os.Getenv("BLUEPRINT_DB_USERNAME")
-	port       = os.Getenv("BLUEPRINT_DB_PORT")
-	host       = os.Getenv("BLUEPRINT_DB_HOST")
-	schema     = os.Getenv("BLUEPRINT_DB_SCHEMA")
+	database   = envOrDefault("DB_DATABASE", "full_card")
+	password   = envOrDefault("DB_PASSWORD", "full_card")
+	username   = envOrDefault("DB_USERNAME", "full_card")
+	port       = envOrDefault("DB_PORT", "5432")
+	host       = envOrDefault("DB_HOST", "localhost")
+	schema     = envOrDefault("DB_SCHEMA", "public")
 	dbInstance *service
 )
+
+func envOrDefault(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
 
 func New() Service {
 	// Reuse Connection

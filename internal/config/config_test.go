@@ -5,6 +5,8 @@ import "testing"
 func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PORT", "8080")
 	t.Setenv("ALLOWED_ORIGINS", "http://localhost:3000,https://ops.example.com")
+	t.Setenv("DB_DATABASE", "")
+	t.Setenv("DB_USERNAME", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -18,6 +20,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.TaxRulesPath == "" || cfg.ISO8583ProfilePath == "" {
 		t.Fatal("expected rule and ISO profile paths to be configured")
+	}
+	if cfg.Database.Database != "full_card" || cfg.Database.Username != "full_card" {
+		t.Fatalf("expected project database defaults, got database=%q username=%q", cfg.Database.Database, cfg.Database.Username)
 	}
 }
 
