@@ -2,7 +2,10 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -49,6 +52,7 @@ func mustStartPostgresContainer() (func(context.Context, ...testcontainers.Termi
 
 	host = dbHost
 	port = dbPort.Port()
+	schema = "public"
 
 	return dbContainer.Terminate, err
 }
@@ -59,22 +63,41 @@ func TestMain(m *testing.M) {
 		log.Fatalf("could not start postgres container: %v", err)
 	}
 
-	m.Run()
+	code := m.Run()
 
 	if teardown != nil && teardown(context.Background()) != nil {
 		log.Fatalf("could not teardown postgres container: %v", err)
 	}
+	os.Exit(code)
+}
+
+func testDSN() string {
+	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&search_path=%s", username, password, host, port, database, schema)
+}
+
+func newTestService(t *testing.T) Service {
+	t.Helper()
+	service := NewWithDSN(testDSN())
+	t.Cleanup(func() {
+		if err := service.Close(); err != nil {
+			t.Errorf("close database service: %v", err)
+		}
+	})
+	return service
 }
 
 func TestNew(t *testing.T) {
-	srv := New()
+	srv := newTestService(t)
 	if srv == nil {
-		t.Fatal("New() returned nil")
+		t.Fatal("NewWithDSN() returned nil")
+	}
+	if srv.DB() == nil {
+		t.Fatal("expected Bun database handle")
 	}
 }
 
 func TestHealth(t *testing.T) {
-	srv := New()
+	srv := newTestService(t)
 
 	stats := srv.Health()
 
@@ -92,9 +115,26 @@ func TestHealth(t *testing.T) {
 }
 
 func TestClose(t *testing.T) {
-	srv := New()
+	srv := NewWithDSN(testDSN())
 
 	if srv.Close() != nil {
 		t.Fatalf("expected Close() to return nil")
+	}
+}
+
+func TestRunMigrations(t *testing.T) {
+	srv := newTestService(t)
+	migrationsPath := filepath.Join("..", "..", "migrations")
+
+	if err := RunMigrations(context.Background(), srv, migrationsPath); err != nil {
+		t.Fatalf("run migrations: %v", err)
+	}
+
+	var tableName *string
+	if err := srv.DB().QueryRowContext(context.Background(), "SELECT to_regclass('public.assets')").Scan(&tableName); err != nil {
+		t.Fatalf("check assets table: %v", err)
+	}
+	if tableName == nil {
+		t.Fatal("expected assets table to exist")
 	}
 }

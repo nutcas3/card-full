@@ -9,8 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/joho/godotenv/autoload"
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
+	"github.com/uptrace/bun/driver/pgdriver"
 )
 
 // Service represents a service that interacts with a database.
@@ -22,10 +24,17 @@ type Service interface {
 	// Close terminates the database connection.
 	// It returns an error if the connection cannot be closed.
 	Close() error
+
+	// DB exposes the Bun database handle for repositories.
+	DB() *bun.DB
+
+	// WithTransaction runs fn inside a PostgreSQL transaction.
+	WithTransaction(ctx context.Context, fn func(context.Context, bun.Tx) error) error
 }
 
 type service struct {
-	db *sql.DB
+	sqldb *sql.DB
+	db    *bun.DB
 }
 
 var (
@@ -44,14 +53,30 @@ func New() Service {
 		return dbInstance
 	}
 	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&search_path=%s", username, password, host, port, database, schema)
-	db, err := sql.Open("pgx", connStr)
-	if err != nil {
-		log.Fatal(err)
-	}
-	dbInstance = &service{
-		db: db,
-	}
+	dbInstance = newService(connStr)
 	return dbInstance
+}
+
+// NewWithDSN creates a database service from an explicit PostgreSQL DSN.
+func NewWithDSN(dsn string) Service {
+	return newService(dsn)
+}
+
+func newService(dsn string) *service {
+	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn)))
+	db := bun.NewDB(sqldb, pgdialect.New())
+	return &service{
+		sqldb: sqldb,
+		db:    db,
+	}
+}
+
+func (s *service) DB() *bun.DB {
+	return s.db
+}
+
+func (s *service) WithTransaction(ctx context.Context, fn func(context.Context, bun.Tx) error) error {
+	return s.db.RunInTx(ctx, nil, fn)
 }
 
 // Health checks the health of the database connection by pinging the database.
@@ -63,11 +88,10 @@ func (s *service) Health() map[string]string {
 	stats := make(map[string]string)
 
 	// Ping the database
-	err := s.db.PingContext(ctx)
+	err := s.sqldb.PingContext(ctx)
 	if err != nil {
 		stats["status"] = "down"
 		stats["error"] = fmt.Sprintf("db down: %v", err)
-		log.Fatalf("db down: %v", err) // Log the error and terminate the program
 		return stats
 	}
 
@@ -76,7 +100,7 @@ func (s *service) Health() map[string]string {
 	stats["message"] = "It's healthy"
 
 	// Get database stats (like open connections, in use, idle, etc.)
-	dbStats := s.db.Stats()
+	dbStats := s.sqldb.Stats()
 	stats["open_connections"] = strconv.Itoa(dbStats.OpenConnections)
 	stats["in_use"] = strconv.Itoa(dbStats.InUse)
 	stats["idle"] = strconv.Itoa(dbStats.Idle)
@@ -99,7 +123,7 @@ func (s *service) Health() map[string]string {
 	}
 
 	if dbStats.MaxLifetimeClosed > int64(dbStats.OpenConnections)/2 {
-		stats["message"] = "Many connections are being closed due to max lifetime, consider increasing max lifetime or revising the connection usage pattern."
+		stats["message"] = "Many connections are being closed due to max lifetime, consider increasing the connection lifetime."
 	}
 
 	return stats
