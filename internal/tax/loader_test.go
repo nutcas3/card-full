@@ -83,11 +83,41 @@ func TestLoadRulePackagesRejectsDuplicatePackageVersion(t *testing.T) {
 	}
 }
 
-func TestLoadRulePackagesRejectsOverlappingVersions(t *testing.T) {
+func TestLoadRulePackagesSupersedesOpenEndedVersion(t *testing.T) {
 	directory := t.TempDir()
-	first := strings.Replace(fixtureRulePackagePayload(t), `version: "2026.1"`, `version: "2026.1"`, 1)
+	first := fixtureRulePackagePayload(t)
 	second := strings.Replace(fixtureRulePackagePayload(t), `version: "2026.1"`, `version: "2026.2"`, 1)
 	second = strings.Replace(second, `effective_from: "2026-07-01T00:00:00Z"`, `effective_from: "2026-08-01T00:00:00Z"`, 1)
+	second = strings.Replace(second, `ke.gateway-fee.vat.standard`, `ke.gateway-fee.vat.standard.v2`, 1)
+	second = strings.Replace(second, `ke.processing-fee.wht.resident`, `ke.processing-fee.wht.resident.v2`, 1)
+	second = strings.Replace(second, `ke.scheme-royalty.nonresident.wht`, `ke.scheme-royalty.nonresident.wht.v2`, 1)
+	writeRulePackage(t, directory, "a.yaml", first)
+	writeRulePackage(t, directory, "b.yaml", second)
+
+	engine, err := NewFileEngine(directory)
+	if err != nil {
+		t.Fatalf("load superseded packages: %v", err)
+	}
+	july, err := engine.ActivePackages(context.Background(), time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("active packages in July: %v", err)
+	}
+	if len(july) != 1 || july[0].Version != "2026.1" {
+		t.Fatalf("expected version 2026.1 in July, got %+v", july)
+	}
+	august, err := engine.ActivePackages(context.Background(), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("active packages in August: %v", err)
+	}
+	if len(august) != 1 || august[0].Version != "2026.2" {
+		t.Fatalf("expected version 2026.2 in August, got %+v", august)
+	}
+}
+
+func TestLoadRulePackagesRejectsIdenticalEffectiveStarts(t *testing.T) {
+	directory := t.TempDir()
+	first := fixtureRulePackagePayload(t)
+	second := strings.Replace(fixtureRulePackagePayload(t), `version: "2026.1"`, `version: "2026.2"`, 1)
 	second = strings.Replace(second, `ke.gateway-fee.vat.standard`, `ke.gateway-fee.vat.standard.v2`, 1)
 	second = strings.Replace(second, `ke.processing-fee.wht.resident`, `ke.processing-fee.wht.resident.v2`, 1)
 	second = strings.Replace(second, `ke.scheme-royalty.nonresident.wht`, `ke.scheme-royalty.nonresident.wht.v2`, 1)

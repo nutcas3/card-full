@@ -37,14 +37,10 @@ func (e *FileEngine) Reload(context.Context) error {
 }
 
 func (e *FileEngine) ActivePackages(_ context.Context, at time.Time) ([]PackageInfo, error) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
+	active := e.activeRulePackages(at)
 
-	infos := make([]PackageInfo, 0, len(e.packages))
-	for _, pkg := range e.packages {
-		if !packageActiveAt(pkg, at) {
-			continue
-		}
+	infos := make([]PackageInfo, 0, len(active))
+	for _, pkg := range active {
 		infos = append(infos, PackageInfo{
 			Package:       pkg.Package,
 			Version:       pkg.Version,
@@ -60,13 +56,34 @@ func (e *FileEngine) ActivePackages(_ context.Context, at time.Time) ([]PackageI
 func (e *FileEngine) activeRulePackages(at time.Time) []RulePackage {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	return selectActiveRulePackages(e.packages, at)
+}
 
-	active := make([]RulePackage, 0, len(e.packages))
-	for _, pkg := range e.packages {
-		if packageActiveAt(pkg, at) {
-			active = append(active, pkg)
+func selectActiveRulePackages(packages []RulePackage, at time.Time) []RulePackage {
+	latest := make(map[string]RulePackage)
+	for _, pkg := range packages {
+		if !packageActiveAt(pkg, at) {
+			continue
+		}
+		current, exists := latest[pkg.Package]
+		if !exists || pkg.EffectiveFrom.After(current.EffectiveFrom) {
+			latest[pkg.Package] = pkg
 		}
 	}
+
+	active := make([]RulePackage, 0, len(latest))
+	for _, pkg := range latest {
+		active = append(active, pkg)
+	}
+	sort.Slice(active, func(i, j int) bool {
+		if !active[i].EffectiveFrom.Equal(active[j].EffectiveFrom) {
+			return active[i].EffectiveFrom.Before(active[j].EffectiveFrom)
+		}
+		if active[i].Package != active[j].Package {
+			return active[i].Package < active[j].Package
+		}
+		return active[i].Version < active[j].Version
+	})
 	return active
 }
 
@@ -124,15 +141,13 @@ func validatePackageSet(packages []RulePackage) error {
 	}
 
 	for packageCode, versions := range byPackage {
-		sort.Slice(versions, func(i, j int) bool {
-			return versions[i].EffectiveFrom.Before(versions[j].EffectiveFrom)
-		})
-		for i := 1; i < len(versions); i++ {
-			previous := versions[i-1]
-			current := versions[i]
-			if previous.EffectiveTo == nil || current.EffectiveFrom.Before(previous.EffectiveTo.UTC()) {
-				return fmt.Errorf("%w: package %s versions %s and %s have overlapping effective windows", ErrInvalidPackage, packageCode, previous.Version, current.Version)
+		effectiveStarts := make(map[int64]string)
+		for _, pkg := range versions {
+			start := pkg.EffectiveFrom.UTC().UnixNano()
+			if existing, exists := effectiveStarts[start]; exists {
+				return fmt.Errorf("%w: package %s versions %s and %s have identical effective_from timestamps", ErrInvalidPackage, packageCode, existing, pkg.Version)
 			}
+			effectiveStarts[start] = pkg.Version
 		}
 	}
 	return nil
