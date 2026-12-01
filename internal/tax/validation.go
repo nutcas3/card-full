@@ -10,11 +10,12 @@ import (
 )
 
 var (
-	ErrInvalidPackage   = errors.New("invalid tax rule package")
-	ErrInvalidRule      = errors.New("invalid tax rule")
-	ErrInvalidContext   = errors.New("invalid tax context")
-	ErrInvalidAmount    = errors.New("invalid tax amount")
-	ErrNoApplicableRule = errors.New("no applicable tax rule")
+	ErrInvalidPackage     = errors.New("invalid tax rule package")
+	ErrInvalidRule        = errors.New("invalid tax rule")
+	ErrInvalidContext     = errors.New("invalid tax context")
+	ErrInvalidAmount      = errors.New("invalid tax amount")
+	ErrNoApplicableRule   = errors.New("no applicable tax rule")
+	ErrInvalidCalculation = errors.New("invalid tax calculation")
 )
 
 func ValidateRulePackage(pkg RulePackage) error {
@@ -110,6 +111,39 @@ func ValidateContext(input Context) error {
 	}
 	if input.OccurredAt.IsZero() {
 		return fmt.Errorf("%w: occurred_at is required", ErrInvalidContext)
+	}
+	return nil
+}
+
+func ValidateCalculation(input Context, calculation Calculation) error {
+	if len(calculation.InputChecksum) != 64 {
+		return fmt.Errorf("%w: input checksum is required", ErrInvalidCalculation)
+	}
+	if strings.TrimSpace(calculation.Evaluator) == "" {
+		return fmt.Errorf("%w: evaluator is required", ErrInvalidCalculation)
+	}
+	for index, item := range calculation.Items {
+		if strings.TrimSpace(item.RuleID) == "" {
+			return fmt.Errorf("%w: item %d rule id is required", ErrInvalidCalculation, index)
+		}
+		if strings.TrimSpace(item.PackageID) == "" || strings.TrimSpace(item.PackageVersion) == "" {
+			return fmt.Errorf("%w: item %d package identity is required", ErrInvalidCalculation, index)
+		}
+		if len(item.PackageChecksum) != 64 {
+			return fmt.Errorf("%w: item %d package checksum is required", ErrInvalidCalculation, index)
+		}
+		if !validTaxType(item.TaxType) {
+			return fmt.Errorf("%w: item %d unsupported tax type %q", ErrInvalidCalculation, index, item.TaxType)
+		}
+		if !validLiabilityDirection(item.LiabilityDirection) {
+			return fmt.Errorf("%w: item %d unsupported liability direction %q", ErrInvalidCalculation, index, item.LiabilityDirection)
+		}
+		if item.Rate.IsNegative() || item.TaxableBase.IsNegative() || item.Amount.IsNegative() {
+			return fmt.Errorf("%w: item %d amounts cannot be negative", ErrInvalidCalculation, index)
+		}
+		if !item.Amount.Equal(item.Amount.Truncate(input.AmountScale)) || !item.TaxableBase.Equal(item.TaxableBase.Truncate(input.AmountScale)) {
+			return fmt.Errorf("%w: item %d exceeds input amount scale %d", ErrInvalidCalculation, index, input.AmountScale)
+		}
 	}
 	return nil
 }
