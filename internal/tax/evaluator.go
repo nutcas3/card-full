@@ -31,41 +31,58 @@ func (e *FileEngine) Calculate(_ context.Context, input Context) (Calculation, e
 		InputChecksum: inputChecksum,
 	}
 
+	type packageRule struct {
+		pkg  RulePackage
+		rule Rule
+	}
+	candidates := make([]packageRule, 0)
 	for _, pkg := range e.activeRulePackages(input.OccurredAt) {
 		if !packageRelevantToContext(pkg, input) {
 			continue
 		}
 		for _, rule := range pkg.Rules {
-			matched, reasons := evaluateRule(rule, input)
-			trace := EvaluationTrace{
-				RuleID:          rule.ID,
-				PackageID:       pkg.Package,
-				PackageVersion:  pkg.Version,
-				PackageChecksum: pkg.Checksum,
-				Matched:         matched,
-				Reasons:         reasons,
-			}
-			calculation.Trace = append(calculation.Trace, trace)
-			if !matched {
-				continue
-			}
-
-			taxableBase, amount, calculationTrace := calculateRuleAmounts(input, rule)
-			calculation.Items = append(calculation.Items, LineItem{
-				RuleID:             rule.ID,
-				PackageID:          pkg.Package,
-				PackageVersion:     pkg.Version,
-				PackageChecksum:    pkg.Checksum,
-				TaxType:            rule.TaxType,
-				Classification:     rule.Classification,
-				Rate:               rule.Rate,
-				TaxableBase:        taxableBase,
-				Amount:             amount,
-				LiabilityDirection: rule.LiabilityDirection,
-				RemittanceTarget:   rule.RemittanceTarget,
-				Trace:              calculationTrace,
-			})
+			candidates = append(candidates, packageRule{pkg: pkg, rule: rule})
 		}
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].rule.Priority != candidates[j].rule.Priority {
+			return candidates[i].rule.Priority > candidates[j].rule.Priority
+		}
+		return candidates[i].rule.ID < candidates[j].rule.ID
+	})
+
+	for _, candidate := range candidates {
+		pkg := candidate.pkg
+		rule := candidate.rule
+		matched, reasons := evaluateRule(rule, input)
+		trace := EvaluationTrace{
+			RuleID:          rule.ID,
+			PackageID:       pkg.Package,
+			PackageVersion:  pkg.Version,
+			PackageChecksum: pkg.Checksum,
+			Matched:         matched,
+			Reasons:         reasons,
+		}
+		calculation.Trace = append(calculation.Trace, trace)
+		if !matched {
+			continue
+		}
+
+		taxableBase, amount, calculationTrace := calculateRuleAmounts(input, rule)
+		calculation.Items = append(calculation.Items, LineItem{
+			RuleID:             rule.ID,
+			PackageID:          pkg.Package,
+			PackageVersion:     pkg.Version,
+			PackageChecksum:    pkg.Checksum,
+			TaxType:            rule.TaxType,
+			Classification:     rule.Classification,
+			Rate:               rule.Rate,
+			TaxableBase:        taxableBase,
+			Amount:             amount,
+			LiabilityDirection: rule.LiabilityDirection,
+			RemittanceTarget:   rule.RemittanceTarget,
+			Trace:              calculationTrace,
+		})
 	}
 	return calculation, nil
 }

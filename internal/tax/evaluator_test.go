@@ -282,6 +282,57 @@ rules:
 	}
 }
 
+func TestFileEngineAppliesPriorityAcrossPackages(t *testing.T) {
+	directory := t.TempDir()
+	writeRulePackage(t, directory, "a.yaml", `package: priority-a
+version: "1"
+jurisdiction: KE
+effective_from: "2026-01-01T00:00:00Z"
+rules:
+  - id: priority.low
+    applies_to: GATEWAY_FEE
+    tax_type: WHT
+    classification: WHT_PROFESSIONAL
+    rate: "0.05"
+    base: FEE_GROSS
+    rounding: HALF_UP
+    liability_direction: WITHHELD
+    remittance_target: KRA
+    priority: 90
+    conditions:
+      provider_country: KE
+`)
+	writeRulePackage(t, directory, "b.yaml", `package: priority-b
+version: "1"
+jurisdiction: KE
+effective_from: "2026-01-01T00:00:00Z"
+rules:
+  - id: priority.high
+    applies_to: GATEWAY_FEE
+    tax_type: VAT
+    classification: VAT_STANDARD
+    rate: "0.16"
+    base: FEE_GROSS
+    rounding: HALF_UP
+    liability_direction: COLLECTED
+    remittance_target: KRA
+    priority: 100
+    conditions:
+      provider_country: KE
+`)
+	engine, err := NewFileEngine(directory)
+	if err != nil {
+		t.Fatalf("create engine: %v", err)
+	}
+	calculation, err := engine.Calculate(context.Background(), testTaxContext(FeeNatureGatewayFee, "100.00"))
+	if err != nil {
+		t.Fatalf("calculate tax: %v", err)
+	}
+	if len(calculation.Items) != 2 || calculation.Items[0].RuleID != "priority.high" || calculation.Items[1].RuleID != "priority.low" {
+		t.Fatalf("expected global priority ordering, got %+v", calculation.Items)
+	}
+}
+
 func TestFileEngineEvaluatesExplicitExemption(t *testing.T) {
 	engine := writeEvaluatorTestPackage(t, `package: exemption-test
 version: "1"
