@@ -206,6 +206,20 @@ func TestContextChecksumIsDeterministicAndSensitive(t *testing.T) {
 	}
 }
 
+func TestFileEngineCalculateZeroAmount(t *testing.T) {
+	engine, err := NewFileEngine("../../configs/tax_rules")
+	if err != nil {
+		t.Fatalf("create engine: %v", err)
+	}
+	calculation, err := engine.Calculate(context.Background(), testTaxContext(FeeNatureGatewayFee, "0.00"))
+	if err != nil {
+		t.Fatalf("calculate zero amount tax: %v", err)
+	}
+	if len(calculation.Items) != 1 || !calculation.Items[0].Amount.IsZero() {
+		t.Fatalf("unexpected zero amount calculation: %+v", calculation.Items)
+	}
+}
+
 func TestFileEngineBeforeEffectiveDateReturnsNoItems(t *testing.T) {
 	engine, err := NewFileEngine("../../configs/tax_rules")
 	if err != nil {

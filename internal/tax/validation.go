@@ -97,8 +97,8 @@ func ValidateContext(input Context) error {
 	if !validFeeNature(input.FeeNature) {
 		return fmt.Errorf("%w: unsupported fee nature %q", ErrInvalidContext, input.FeeNature)
 	}
-	if !input.Amount.IsPositive() {
-		return fmt.Errorf("%w: amount must be positive", ErrInvalidAmount)
+	if input.Amount.IsNegative() {
+		return fmt.Errorf("%w: amount cannot be negative", ErrInvalidAmount)
 	}
 	if input.AmountScale < 0 || input.AmountScale > 18 {
 		return fmt.Errorf("%w: amount scale must be between 0 and 18", ErrInvalidAmount)
