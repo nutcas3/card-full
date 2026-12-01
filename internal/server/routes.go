@@ -32,6 +32,10 @@ func (s *Server) Routes() http.Handler {
 	)
 }
 
+func idempotentNotImplemented(feature string) http.Handler {
+	return platformhttp.RequireIdempotencyKey(platformhttp.NotImplemented(feature))
+}
+
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		allowedOrigins := s.cfg.AllowedOrigins

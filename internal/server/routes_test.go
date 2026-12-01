@@ -49,3 +49,53 @@ func TestPlaceholderRouteReturnsNotImplemented(t *testing.T) {
 		t.Fatalf("expected status 501, got %d", resp.StatusCode)
 	}
 }
+
+func TestFinancialMutationRequiresIdempotencyKey(t *testing.T) {
+	s := &Server{}
+	server := httptest.NewServer(s.Routes())
+	defer server.Close()
+
+	resp, err := http.Post(server.URL+"/api/v1/acquiring/authorizations", "application/json", nil)
+	if err != nil {
+		t.Fatalf("perform request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected status 400 without idempotency key, got %d", resp.StatusCode)
+	}
+}
+
+func TestFinancialMutationAcceptsValidIdempotencyKey(t *testing.T) {
+	s := &Server{}
+	server := httptest.NewServer(s.Routes())
+	defer server.Close()
+
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/acquiring/authorizations", nil)
+	if err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+	req.Header.Set("Idempotency-Key", "019b32a1-4767-7000-8000-000000000001")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("perform request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("expected status 501 with valid idempotency key, got %d", resp.StatusCode)
+	}
+}
+
+func TestFinancialLookupDoesNotRequireIdempotencyKey(t *testing.T) {
+	s := &Server{}
+	server := httptest.NewServer(s.Routes())
+	defer server.Close()
+
+	resp, err := http.Get(server.URL + "/api/v1/acquiring/transactions/019b32a1-4767-7000-8000-000000000001")
+	if err != nil {
+		t.Fatalf("perform request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("expected status 501, got %d", resp.StatusCode)
+	}
+}

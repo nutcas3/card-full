@@ -7,6 +7,6 @@ import (
 )
 
 func (s *Server) settlementsRoute(mux *http.ServeMux) {
-	mux.Handle("POST /api/v1/settlements/generate", platformhttp.NotImplemented("settlement generation"))
+	mux.Handle("POST /api/v1/settlements/generate", idempotentNotImplemented("settlement generation"))
 	mux.Handle("GET /api/v1/settlements/{id}", platformhttp.NotImplemented("settlement lookup"))
 }

@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) payoutsRoute(mux *http.ServeMux) {
-	mux.Handle("POST /api/v1/payouts", platformhttp.NotImplemented("payout creation"))
+	mux.Handle("POST /api/v1/payouts", idempotentNotImplemented("payout creation"))
 	mux.Handle("GET /api/v1/payouts/{id}", platformhttp.NotImplemented("payout lookup"))
-	mux.Handle("POST /api/v1/payouts/{id}/cancel", platformhttp.NotImplemented("payout cancellation"))
+	mux.Handle("POST /api/v1/payouts/{id}/cancel", idempotentNotImplemented("payout cancellation"))
 }

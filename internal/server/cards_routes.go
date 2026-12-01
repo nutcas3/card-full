@@ -1,14 +1,10 @@
 package server
 
-import (
-	"net/http"
-
-	"full_card/internal/platformhttp"
-)
+import "net/http"
 
 func (s *Server) cardsRoute(mux *http.ServeMux) {
-	mux.Handle("POST /api/v1/cards", platformhttp.NotImplemented("card issuing"))
-	mux.Handle("PATCH /api/v1/cards/{id}/controls", platformhttp.NotImplemented("card controls"))
-	mux.Handle("POST /api/v1/issuing/cards/{id}/freeze", platformhttp.NotImplemented("card freeze"))
-	mux.Handle("POST /api/v1/issuing/cards/{id}/unfreeze", platformhttp.NotImplemented("card unfreeze"))
+	mux.Handle("POST /api/v1/cards", idempotentNotImplemented("card issuing"))
+	mux.Handle("PATCH /api/v1/cards/{id}/controls", idempotentNotImplemented("card controls"))
+	mux.Handle("POST /api/v1/issuing/cards/{id}/freeze", idempotentNotImplemented("card freeze"))
+	mux.Handle("POST /api/v1/issuing/cards/{id}/unfreeze", idempotentNotImplemented("card unfreeze"))
 }
