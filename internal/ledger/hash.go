@@ -15,6 +15,7 @@ type journalHashPayload struct {
 	OccurredAt             string               `json:"occurred_at"`
 	ReversesJournalEntryID string               `json:"reverses_journal_entry_id,omitempty"`
 	ReversalReason         string               `json:"reversal_reason,omitempty"`
+	Metadata               map[string]any       `json:"metadata,omitempty"`
 	Postings               []postingHashPayload `json:"postings"`
 }
 
@@ -39,6 +40,7 @@ func journalRequestHash(entry JournalEntry, postings []Posting) string {
 		OccurredAt:             entry.OccurredAt.UTC().Format(time.RFC3339Nano),
 		ReversesJournalEntryID: entry.ReversesJournalEntryID,
 		ReversalReason:         entry.ReversalReason,
+		Metadata:               entry.Metadata,
 		Postings:               make([]postingHashPayload, 0, len(ordered)),
 	}
 	for _, posting := range ordered {

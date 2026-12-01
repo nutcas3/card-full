@@ -49,3 +49,17 @@ func TestJournalRequestHashChangesWithReversalPayload(t *testing.T) {
 		t.Fatal("expected hash to change when reversal reason changes")
 	}
 }
+
+func TestJournalRequestHashChangesWithMetadata(t *testing.T) {
+	entry := JournalEntry{Type: "TEST", OccurredAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+	postings := []Posting{
+		{AccountID: "a", AssetCode: "KES", Amount: decimal.NewFromInt(10), Direction: PostingDirectionDebit, Sequence: 1},
+		{AccountID: "b", AssetCode: "KES", Amount: decimal.NewFromInt(10), Direction: PostingDirectionCredit, Sequence: 2},
+	}
+
+	changed := entry
+	changed.Metadata = map[string]any{"correlation_id": "different"}
+	if journalRequestHash(entry, postings) == journalRequestHash(changed, postings) {
+		t.Fatal("expected hash to change when metadata changes")
+	}
+}
