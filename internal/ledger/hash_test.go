@@ -35,3 +35,17 @@ func TestJournalRequestHashChangesWithPayload(t *testing.T) {
 		t.Fatal("expected hash to change when posting payload changes")
 	}
 }
+
+func TestJournalRequestHashChangesWithReversalPayload(t *testing.T) {
+	entry := JournalEntry{Type: "REVERSAL", OccurredAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+	postings := []Posting{
+		{AccountID: "a", AssetCode: "KES", Amount: decimal.NewFromInt(10), Direction: PostingDirectionDebit, Sequence: 1},
+		{AccountID: "b", AssetCode: "KES", Amount: decimal.NewFromInt(10), Direction: PostingDirectionCredit, Sequence: 2},
+	}
+
+	changed := entry
+	changed.ReversalReason = "different reason"
+	if journalRequestHash(entry, postings) == journalRequestHash(changed, postings) {
+		t.Fatal("expected hash to change when reversal reason changes")
+	}
+}

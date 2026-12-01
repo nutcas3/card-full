@@ -9,11 +9,13 @@ import (
 )
 
 type journalHashPayload struct {
-	Type          string               `json:"type"`
-	ReferenceType string               `json:"reference_type,omitempty"`
-	ReferenceID   string               `json:"reference_id,omitempty"`
-	OccurredAt    string               `json:"occurred_at"`
-	Postings      []postingHashPayload `json:"postings"`
+	Type                   string               `json:"type"`
+	ReferenceType          string               `json:"reference_type,omitempty"`
+	ReferenceID            string               `json:"reference_id,omitempty"`
+	OccurredAt             string               `json:"occurred_at"`
+	ReversesJournalEntryID string               `json:"reverses_journal_entry_id,omitempty"`
+	ReversalReason         string               `json:"reversal_reason,omitempty"`
+	Postings               []postingHashPayload `json:"postings"`
 }
 
 type postingHashPayload struct {
@@ -31,11 +33,13 @@ func journalRequestHash(entry JournalEntry, postings []Posting) string {
 	})
 
 	payload := journalHashPayload{
-		Type:          entry.Type,
-		ReferenceType: entry.ReferenceType,
-		ReferenceID:   entry.ReferenceID,
-		OccurredAt:    entry.OccurredAt.UTC().Format(time.RFC3339Nano),
-		Postings:      make([]postingHashPayload, 0, len(ordered)),
+		Type:                   entry.Type,
+		ReferenceType:          entry.ReferenceType,
+		ReferenceID:            entry.ReferenceID,
+		OccurredAt:             entry.OccurredAt.UTC().Format(time.RFC3339Nano),
+		ReversesJournalEntryID: entry.ReversesJournalEntryID,
+		ReversalReason:         entry.ReversalReason,
+		Postings:               make([]postingHashPayload, 0, len(ordered)),
 	}
 	for _, posting := range ordered {
 		payload.Postings = append(payload.Postings, postingHashPayload{
