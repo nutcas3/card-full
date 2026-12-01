@@ -1,0 +1,135 @@
+package issuing
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/shopspring/decimal"
+	"github.com/uptrace/bun"
+)
+
+func saveAuthorization(ctx context.Context, conn bun.IConn, authorization Authorization) (Authorization, error) {
+	row := conn.QueryRowContext(ctx, `
+		INSERT INTO card_authorizations (
+			idempotency_key, card_id, amount, asset_code, mcc, country, channel, stan, rrn,
+			status, response_code, reason, hold_id, request_hash, occurred_at, expires_at
+		)
+		VALUES (?, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?, ?)
+		RETURNING `+authorizationColumns,
+		authorization.IdempotencyKey,
+		authorization.CardID,
+		authorization.Amount,
+		authorization.AssetCode,
+		nullableString(authorization.MCC),
+		nullableString(authorization.Country),
+		string(authorization.Channel),
+		authorization.STAN,
+		authorization.RRN,
+		string(authorization.Status),
+		authorization.ResponseCode,
+		nullableString(authorization.Reason),
+		nullableUUID(authorization.HoldID),
+		authorization.RequestHash,
+		authorization.OccurredAt.UTC(),
+		nullableTime(authorization.ExpiresAt),
+	)
+	return scanAuthorization(row)
+}
+
+func authorizationByIdempotencyKey(ctx context.Context, conn bun.IConn, key string) (Authorization, error) {
+	authorization, err := scanAuthorization(conn.QueryRowContext(ctx, `SELECT `+authorizationColumns+` FROM card_authorizations WHERE idempotency_key = ?`, key))
+	if err == sql.ErrNoRows {
+		return Authorization{}, fmt.Errorf("%w: authorization key %s", ErrNotFound, key)
+	}
+	return authorization, err
+}
+
+func authorizationByNetworkReference(ctx context.Context, conn bun.IConn, cardID, stan, rrn string) (Authorization, error) {
+	authorization, err := scanAuthorization(conn.QueryRowContext(ctx, `
+		SELECT `+authorizationColumns+` FROM card_authorizations
+		WHERE card_id = ?::uuid AND stan = ? AND rrn = ?
+		ORDER BY occurred_at DESC LIMIT 1`, cardID, stan, rrn))
+	if err == sql.ErrNoRows {
+		return Authorization{}, fmt.Errorf("%w: authorization %s/%s", ErrNotFound, stan, rrn)
+	}
+	return authorization, err
+}
+
+type velocityStats struct {
+	Count int32
+	Total decimal.Decimal
+}
+
+func authorizationVelocityStats(ctx context.Context, conn bun.IConn, cardID string, since time.Time) (velocityStats, error) {
+	var stats velocityStats
+	err := conn.QueryRowContext(ctx, `
+		SELECT COUNT(*)::int, COALESCE(SUM(amount), 0)
+		FROM card_authorizations
+		WHERE card_id = ?::uuid AND occurred_at >= ? AND status IN ('APPROVED', 'PARTIALLY_CLEARED', 'CLEARED')`,
+		cardID, since.UTC()).Scan(&stats.Count, &stats.Total)
+	if err != nil {
+		return velocityStats{}, fmt.Errorf("query authorization velocity: %w", err)
+	}
+	return stats, nil
+}
+
+const authorizationColumns = `id::text, idempotency_key, card_id::text, amount, asset_code, COALESCE(mcc, ''), COALESCE(country, ''), channel, stan, rrn, status, response_code, COALESCE(reason, ''), COALESCE(hold_id::text, ''), request_hash, occurred_at, expires_at, created_at, updated_at`
+
+func scanAuthorization(row interface{ Scan(...any) error }) (Authorization, error) {
+	var authorization Authorization
+	var status, channel string
+	var expiresAt sql.NullTime
+	if err := row.Scan(
+		&authorization.ID,
+		&authorization.IdempotencyKey,
+		&authorization.CardID,
+		&authorization.Amount,
+		&authorization.AssetCode,
+		&authorization.MCC,
+		&authorization.Country,
+		&channel,
+		&authorization.STAN,
+		&authorization.RRN,
+		&status,
+		&authorization.ResponseCode,
+		&authorization.Reason,
+		&authorization.HoldID,
+		&authorization.RequestHash,
+		&authorization.OccurredAt,
+		&expiresAt,
+		&authorization.CreatedAt,
+		&authorization.UpdatedAt,
+	); err != nil {
+		return Authorization{}, err
+	}
+	authorization.Status = AuthorizationStatus(status)
+	authorization.Channel = Channel(channel)
+	if expiresAt.Valid {
+		value := expiresAt.Time
+		authorization.ExpiresAt = &value
+	}
+	return authorization, nil
+}
+
+func nullableUUID(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+func nullableTime(value *time.Time) any {
+	if value == nil {
+		return nil
+	}
+	return value.UTC()
+}
+
+func nullableString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}

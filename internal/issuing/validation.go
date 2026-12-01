@@ -8,10 +8,12 @@ import (
 )
 
 var (
-	ErrInvalidProgram    = errors.New("invalid card program")
-	ErrInvalidCard       = errors.New("invalid card")
-	ErrInvalidTransition = errors.New("invalid card status transition")
-	ErrInvalidControls   = errors.New("invalid card controls")
+	ErrInvalidProgram       = errors.New("invalid card program")
+	ErrInvalidCard          = errors.New("invalid card")
+	ErrInvalidTransition    = errors.New("invalid card status transition")
+	ErrInvalidControls      = errors.New("invalid card controls")
+	ErrInvalidAuthorization = errors.New("invalid authorization request")
+	ErrIdempotencyConflict  = errors.New("authorization idempotency key was used with a different request")
 )
 
 var (
@@ -84,6 +86,11 @@ func ValidateControls(controls Controls) error {
 			return fmt.Errorf("%w: country %q must be an uppercase ISO 3166-1 alpha-2 code", ErrInvalidControls, country)
 		}
 	}
+	for _, limit := range controls.VelocityLimits {
+		if err := ValidateVelocityLimit(limit); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -114,4 +121,50 @@ func isCardStatus(status CardStatus) bool {
 	default:
 		return false
 	}
+}
+
+func ValidateAuthorizationRequest(request AuthorizationRequest) error {
+	if strings.TrimSpace(request.IdempotencyKey) == "" {
+		return fmt.Errorf("%w: idempotency key is required", ErrInvalidAuthorization)
+	}
+	if strings.TrimSpace(request.CardID) == "" {
+		return fmt.Errorf("%w: card id is required", ErrInvalidAuthorization)
+	}
+	if !request.Amount.IsPositive() {
+		return fmt.Errorf("%w: amount must be positive", ErrInvalidAuthorization)
+	}
+	if len(request.Currency) != 3 || strings.ToUpper(request.Currency) != request.Currency {
+		return fmt.Errorf("%w: currency must be an uppercase ISO 4217 code", ErrInvalidAuthorization)
+	}
+	switch request.Channel {
+	case ChannelPOS, ChannelATM, ChannelEcommerce, ChannelContactless:
+	default:
+		return fmt.Errorf("%w: unsupported channel %q", ErrInvalidAuthorization, request.Channel)
+	}
+	if strings.TrimSpace(request.STAN) == "" || strings.TrimSpace(request.RRN) == "" {
+		return fmt.Errorf("%w: stan and rrn are required", ErrInvalidAuthorization)
+	}
+	if request.MCC != "" && !mccPattern.MatchString(request.MCC) {
+		return fmt.Errorf("%w: mcc must be 4 digits", ErrInvalidAuthorization)
+	}
+	if request.Country != "" && !countryPattern.MatchString(request.Country) {
+		return fmt.Errorf("%w: country must be an uppercase ISO 3166-1 alpha-2 code", ErrInvalidAuthorization)
+	}
+	return nil
+}
+
+func ValidateVelocityLimit(limit VelocityLimit) error {
+	if limit.WindowSeconds <= 0 {
+		return fmt.Errorf("%w: velocity window must be positive", ErrInvalidControls)
+	}
+	if limit.MaxCount < 0 {
+		return fmt.Errorf("%w: velocity max count cannot be negative", ErrInvalidControls)
+	}
+	if limit.MaxAmount.IsNegative() {
+		return fmt.Errorf("%w: velocity max amount cannot be negative", ErrInvalidControls)
+	}
+	if limit.MaxCount == 0 && limit.MaxAmount.IsZero() {
+		return fmt.Errorf("%w: velocity limit must constrain count or amount", ErrInvalidControls)
+	}
+	return nil
 }

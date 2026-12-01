@@ -1,12 +1,6 @@
 package issuing
 
-import (
-	"context"
-	"errors"
-	"time"
-
-	"github.com/shopspring/decimal"
-)
+import "time"
 
 type CardStatus string
 
@@ -20,12 +14,13 @@ const (
 )
 
 type Controls struct {
-	AllowedMCCs        []string `json:"allowed_mccs,omitempty"`
-	BlockedMCCs        []string `json:"blocked_mccs,omitempty"`
-	AllowedCountries   []string `json:"allowed_countries,omitempty"`
-	OnlineEnabled      bool     `json:"online_enabled"`
-	ContactlessEnabled bool     `json:"contactless_enabled"`
-	ATMEnabled         bool     `json:"atm_enabled"`
+	AllowedMCCs        []string        `json:"allowed_mccs,omitempty"`
+	BlockedMCCs        []string        `json:"blocked_mccs,omitempty"`
+	AllowedCountries   []string        `json:"allowed_countries,omitempty"`
+	OnlineEnabled      bool            `json:"online_enabled"`
+	ContactlessEnabled bool            `json:"contactless_enabled"`
+	ATMEnabled         bool            `json:"atm_enabled"`
+	VelocityLimits     []VelocityLimit `json:"velocity_limits,omitempty"`
 }
 
 type Card struct {
@@ -40,32 +35,4 @@ type Card struct {
 	Controls        Controls   `json:"controls"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
-}
-
-type AuthorizationRequest struct {
-	CardID   string          `json:"card_id"`
-	Amount   decimal.Decimal `json:"amount"`
-	Currency string          `json:"currency"`
-	MCC      string          `json:"mcc"`
-	Country  string          `json:"country"`
-	STAN     string          `json:"stan"`
-	RRN      string          `json:"rrn"`
-}
-
-type Decision struct {
-	Approved     bool   `json:"approved"`
-	ResponseCode string `json:"response_code"`
-	Reason       string `json:"reason,omitempty"`
-}
-
-type DecisionService interface {
-	Authorize(ctx context.Context, req AuthorizationRequest) (Decision, error)
-}
-
-var ErrNotImplemented = errors.New("issuing decision service is not implemented yet")
-
-type StarterDecisionService struct{}
-
-func (StarterDecisionService) Authorize(context.Context, AuthorizationRequest) (Decision, error) {
-	return Decision{}, ErrNotImplemented
 }
