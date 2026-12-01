@@ -7,29 +7,52 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-var ErrNotImplemented = errors.New("ledger service is not implemented yet")
+var (
+	ErrNotFound               = errors.New("ledger resource not found")
+	ErrConflict               = errors.New("ledger resource conflict")
+	ErrIdempotencyConflict    = errors.New("idempotency key was used with a different request")
+	ErrInsufficientFunds      = errors.New("insufficient available balance")
+	ErrAccountNotActive       = errors.New("ledger account is not active")
+	ErrJournalAlreadyReversed = errors.New("journal entry is already reversed")
+	ErrInvalidState           = errors.New("invalid ledger state")
+)
 
-type Service interface {
-	PostJournal(ctx context.Context, entry JournalEntry, postings []Posting) error
-	ReverseJournal(ctx context.Context, journalID, reason string) error
+type ReverseJournalRequest struct {
+	JournalID      string
+	IdempotencyKey string
+	Reason         string
+}
+
+type AssetService interface {
+	CreateAsset(ctx context.Context, asset Asset) (Asset, error)
+	GetAsset(ctx context.Context, code string) (Asset, error)
+}
+
+type AccountService interface {
+	CreateAccount(ctx context.Context, account Account) (Account, error)
+	GetAccount(ctx context.Context, accountID string) (Account, error)
+}
+
+type JournalService interface {
+	PostJournal(ctx context.Context, entry JournalEntry, postings []Posting) (JournalEntry, error)
+	GetJournal(ctx context.Context, journalID string) (JournalEntry, []Posting, error)
+	ReverseJournal(ctx context.Context, request ReverseJournalRequest) (JournalEntry, error)
+}
+
+type BalanceService interface {
 	Balance(ctx context.Context, accountID string) (decimal.Decimal, error)
 	AvailableBalance(ctx context.Context, accountID string) (decimal.Decimal, error)
 }
 
-type StarterService struct{}
-
-func (StarterService) PostJournal(context.Context, JournalEntry, []Posting) error {
-	return ErrNotImplemented
+type HoldService interface {
+	PlaceHold(ctx context.Context, hold Hold) (Hold, error)
+	ReleaseHold(ctx context.Context, holdID string) (Hold, error)
 }
 
-func (StarterService) ReverseJournal(context.Context, string, string) error {
-	return ErrNotImplemented
-}
-
-func (StarterService) Balance(context.Context, string) (decimal.Decimal, error) {
-	return decimal.Zero, ErrNotImplemented
-}
-
-func (StarterService) AvailableBalance(context.Context, string) (decimal.Decimal, error) {
-	return decimal.Zero, ErrNotImplemented
+type Service interface {
+	AssetService
+	AccountService
+	JournalService
+	BalanceService
+	HoldService
 }
