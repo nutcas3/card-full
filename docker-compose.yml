@@ -1,47 +1,86 @@
 services:
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: prod
+    command: ["-migrate"]
+    environment:
+      BLUEPRINT_DB_HOST: psql_bp
+      BLUEPRINT_DB_PORT: "5432"
+      BLUEPRINT_DB_DATABASE: ${BLUEPRINT_DB_DATABASE:-blueprint}
+      BLUEPRINT_DB_USERNAME: ${BLUEPRINT_DB_USERNAME:-blueprint}
+      BLUEPRINT_DB_PASSWORD: ${BLUEPRINT_DB_PASSWORD:-blueprint}
+      BLUEPRINT_DB_SCHEMA: ${BLUEPRINT_DB_SCHEMA:-public}
+      TAX_RULES_PATH: /app/configs/tax_rules
+      ISO8583_PROFILE_PATH: /app/configs/iso8583
+      MIGRATIONS_PATH: /app/migrations
+    depends_on:
+      psql_bp:
+        condition: service_healthy
+    networks:
+      - blueprint
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   app:
     build:
       context: .
       dockerfile: Dockerfile
       target: prod
     restart: unless-stopped
-    ports:
-      - ${PORT}:${PORT}
     environment:
-      APP_ENV: ${APP_ENV}
-      PORT: ${PORT}
-      BLUEPRINT_DB_HOST: ${BLUEPRINT_DB_HOST}
-      BLUEPRINT_DB_PORT: ${BLUEPRINT_DB_PORT}
-      BLUEPRINT_DB_DATABASE: ${BLUEPRINT_DB_DATABASE}
-      BLUEPRINT_DB_USERNAME: ${BLUEPRINT_DB_USERNAME}
-      BLUEPRINT_DB_PASSWORD: ${BLUEPRINT_DB_PASSWORD}
-      BLUEPRINT_DB_SCHEMA: ${BLUEPRINT_DB_SCHEMA}
+      BLUEPRINT_DB_HOST: psql_bp
+      BLUEPRINT_DB_PORT: "5432"
+      BLUEPRINT_DB_DATABASE: ${BLUEPRINT_DB_DATABASE:-blueprint}
+      BLUEPRINT_DB_USERNAME: ${BLUEPRINT_DB_USERNAME:-blueprint}
+      BLUEPRINT_DB_PASSWORD: ${BLUEPRINT_DB_PASSWORD:-blueprint}
+      BLUEPRINT_DB_SCHEMA: ${BLUEPRINT_DB_SCHEMA:-public}
+      TAX_RULES_PATH: /app/configs/tax_rules
+      ISO8583_PROFILE_PATH: /app/configs/iso8583
+      MIGRATIONS_PATH: /app/migrations
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8080}:8080"
     depends_on:
-      psql_bp:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     networks:
       - blueprint
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   psql_bp:
-    image: postgres:latest
+    image: postgres:17.12-alpine3.23
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${BLUEPRINT_DB_DATABASE}
-      POSTGRES_USER: ${BLUEPRINT_DB_USERNAME}
-      POSTGRES_PASSWORD: ${BLUEPRINT_DB_PASSWORD}
+      POSTGRES_DB: ${BLUEPRINT_DB_DATABASE:-blueprint}
+      POSTGRES_USER: ${BLUEPRINT_DB_USERNAME:-blueprint}
+      POSTGRES_PASSWORD: ${BLUEPRINT_DB_PASSWORD:-blueprint}
+      POSTGRES_INITDB_ARGS: --encoding=UTF-8
     ports:
-      - "${BLUEPRINT_DB_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - psql_volume_bp:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "sh -c 'pg_isready -U ${BLUEPRINT_DB_USERNAME} -d ${BLUEPRINT_DB_DATABASE}'"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
     networks:
       - blueprint
 
 volumes:
   psql_volume_bp:
+
 networks:
   blueprint:
+    driver: bridge
