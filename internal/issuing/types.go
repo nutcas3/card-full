@@ -29,16 +29,17 @@ type Controls struct {
 }
 
 type Card struct {
-	ID        string     `json:"id"`
-	ProgramID string     `json:"program_id"`
-	PartyID   string     `json:"party_id"`
-	BIN       string     `json:"bin"`
-	Last4     string     `json:"last4"`
-	TokenRef  string     `json:"token_ref"`
-	Status    CardStatus `json:"status"`
-	Controls  Controls   `json:"controls"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	ID              string     `json:"id"`
+	ProgramID       string     `json:"program_id"`
+	PartyID         string     `json:"party_id"`
+	LedgerAccountID string     `json:"ledger_account_id"`
+	BIN             string     `json:"bin"`
+	Last4           string     `json:"last4"`
+	TokenRef        string     `json:"token_ref"`
+	Status          CardStatus `json:"status"`
+	Controls        Controls   `json:"controls"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 type AuthorizationRequest struct {
