@@ -8,8 +8,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/issuing"
+	"full_card/internal/ledger"
 	"full_card/internal/server"
 	"full_card/internal/tax"
 )
@@ -68,7 +71,18 @@ func main() {
 		log.Fatalf("load tax rule packages: %v", err)
 	}
 
-	apiServer := server.NewServer(cfg, server.Dependencies{Database: db, TaxEngine: taxEngine, TaxStore: tax.NewSQLStore(db.DB())})
+	ledgerService := ledger.NewSQLService(db.DB())
+	cardStore := issuing.NewSQLStore(db.DB())
+	decisionService := issuing.NewDecisionService(db.DB(), cardStore, ledgerService)
+
+	apiServer := server.NewServer(cfg, server.Dependencies{
+		Database:       db,
+		TaxEngine:      taxEngine,
+		TaxStore:       tax.NewSQLStore(db.DB()),
+		Parties:        cardholder.NewSQLStore(db.DB()),
+		Cards:          cardStore,
+		Authorizations: decisionService,
+	})
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)

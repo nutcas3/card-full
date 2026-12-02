@@ -254,3 +254,7 @@ func containsString(values []string, target string) bool {
 	}
 	return false
 }
+
+func (s *DecisionService) GetAuthorization(ctx context.Context, id string) (Authorization, error) {
+	return authorizationByID(ctx, s.db, id)
+}
