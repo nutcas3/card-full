@@ -155,8 +155,9 @@ func (s *Service) Generate(ctx context.Context, request GenerateRequest) (Batch,
 	if payoutAmount.IsNegative() {
 		payoutAmount = decimal.Zero
 	}
-	if !payoutAmount.IsPositive() || request.Rail == "" {
-		// Nothing to pay out, or no rail requested: record the calculation only.
+	if !payoutAmount.IsPositive() || request.Rail == "" || s.payouts == nil {
+		// Nothing to pay out, no rail requested, or payouts unconfigured:
+		// record the calculation only.
 		batch, err := s.insertBatch(ctx, request, requestHash, merchant, balance, reserveBalance, payoutAmount)
 		if err != nil {
 			return Batch{}, err

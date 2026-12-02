@@ -13,9 +13,13 @@ import (
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
 	"full_card/internal/ledger"
+	"full_card/internal/payouts"
+	"full_card/internal/reconciliation"
 	"full_card/internal/server"
+	"full_card/internal/settlement"
 	"full_card/internal/tax"
 )
 
@@ -42,6 +46,19 @@ func gracefulShutdown(apiServer *http.Server, done chan bool, cfg config.Config)
 
 	// Notify the main goroutine that the shutdown is complete
 	done <- true
+}
+
+// sandboxPayoutService wires payout orchestration with the PesaLink
+// simulator when the rail accounts are configured. The simulator is the only
+// transport until participant credentials exist, so wiring is explicit.
+func sandboxPayoutService(db database.Service, ledgerService *ledger.SQLService) *payouts.Service {
+	debtor := os.Getenv("PESALINK_DEBTOR_ACCOUNT")
+	clearingAccount := os.Getenv("PESALINK_CLEARING_ACCOUNT_ID")
+	if debtor == "" || clearingAccount == "" {
+		return nil
+	}
+	rail := payouts.NewPesaLinkRail(payouts.NewPesaLinkSimulator(), debtor)
+	return payouts.NewService(db.DB(), ledgerService, nil, map[string]payouts.Rail{"PESALINK": rail}, map[string]string{"PESALINK": clearingAccount})
 }
 
 // sandboxAcquiringService wires the acquiring transaction service when the
@@ -96,6 +113,21 @@ func main() {
 	decisionService := issuing.NewDecisionService(db.DB(), cardStore, ledgerService)
 	taxStore := tax.NewSQLStore(db.DB())
 
+	merchantStore := acquiring.NewSQLStore(db.DB())
+	payoutService := sandboxPayoutService(db, ledgerService)
+	settlementService := settlement.NewService(db.DB(), ledgerService, settlement.MerchantResolver(func(ctx context.Context, id string) (settlement.Merchant, error) {
+		merchant, err := merchantStore.GetMerchant(ctx, id)
+		if err != nil {
+			return settlement.Merchant{}, err
+		}
+		return settlement.Merchant{
+			ID:                  merchant.ID,
+			SettlementAccountID: merchant.SettlementAccountID,
+			ReserveAccountID:    merchant.ReserveAccountID,
+			AssetCode:           "KES",
+		}, nil
+	}), payoutService)
+
 	apiServer := server.NewServer(cfg, server.Dependencies{
 		Database:       db,
 		TaxEngine:      taxEngine,
@@ -103,8 +135,12 @@ func main() {
 		Parties:        cardholder.NewSQLStore(db.DB()),
 		Cards:          cardStore,
 		Authorizations: decisionService,
-		Merchants:      acquiring.NewSQLStore(db.DB()),
+		Merchants:      merchantStore,
 		Acquiring:      sandboxAcquiringService(db, ledgerService, taxEngine, taxStore),
+		Payouts:        payoutService,
+		Settlements:    settlementService,
+		Invoicing:      invoicing.NewService(db.DB(), invoicing.NewSimulator()),
+		Reconciliation: reconciliation.NewService(db.DB(), os.Getenv("RECONCILIATION_SUSPENSE_ACCOUNT_ID")),
 	})
 
 	// Create a done channel to signal when the shutdown is complete

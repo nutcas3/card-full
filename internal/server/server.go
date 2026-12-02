@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"net/http"
 	"time"
 
@@ -12,7 +13,11 @@ import (
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
+	"full_card/internal/payouts"
+	"full_card/internal/reconciliation"
+	"full_card/internal/settlement"
 	"full_card/internal/tax"
 )
 
@@ -36,6 +41,35 @@ type merchantStore interface {
 	CreateFeeSchedule(ctx context.Context, merchantID string, input acquiring.CreateFeeScheduleInput) (acquiring.FeeSchedule, error)
 }
 
+type payoutService interface {
+	Create(ctx context.Context, request payouts.CreateRequest) (payouts.Payout, error)
+	Get(ctx context.Context, payoutID string) (payouts.Payout, error)
+	Refresh(ctx context.Context, payoutID string) (payouts.Payout, error)
+}
+
+type settlementService interface {
+	Generate(ctx context.Context, request settlement.GenerateRequest) (settlement.Batch, error)
+	Get(ctx context.Context, batchID string) (settlement.Batch, error)
+	Refresh(ctx context.Context, batchID string) (settlement.Batch, error)
+	Position(ctx context.Context, merchantID string) (settlement.Position, error)
+}
+
+type invoicingService interface {
+	Create(ctx context.Context, request invoicing.CreateInvoiceRequest) (invoicing.Invoice, error)
+	Finalize(ctx context.Context, invoiceID string) (invoicing.Invoice, error)
+	Submit(ctx context.Context, invoiceID string) (invoicing.Invoice, error)
+	IssueCreditNote(ctx context.Context, idempotencyKey, invoiceID string, amount decimal.Decimal, reason string) (invoicing.CreditNote, error)
+	Get(ctx context.Context, invoiceID string) (invoicing.Invoice, error)
+}
+
+type reconciliationService interface {
+	RunAcquiring(ctx context.Context, idempotencyKey string, periodStart, periodEnd time.Time) (reconciliation.Run, error)
+	RunByID(ctx context.Context, runID string) (reconciliation.Run, error)
+	BreaksForRun(ctx context.Context, runID string) ([]reconciliation.Break, error)
+	ResolveBreak(ctx context.Context, breakID, resolution, correctionJournalID string) (reconciliation.Break, error)
+	IngestEvidence(ctx context.Context, evidence reconciliation.Evidence) (reconciliation.Evidence, error)
+}
+
 type acquiringService interface {
 	Authorize(ctx context.Context, request acquiring.AuthorizeRequest) (acquiring.Transaction, error)
 	Capture(ctx context.Context, request acquiring.CaptureRequest) (acquiring.Transaction, error)
@@ -53,6 +87,10 @@ type Dependencies struct {
 	Authorizations authorizationReader
 	Merchants      merchantStore
 	Acquiring      acquiringService
+	Payouts        payoutService
+	Settlements    settlementService
+	Invoicing      invoicingService
+	Reconciliation reconciliationService
 }
 
 type Server struct {
@@ -66,6 +104,10 @@ type Server struct {
 	authorizations authorizationReader
 	merchants      merchantStore
 	acquiring      acquiringService
+	payouts        payoutService
+	settlements    settlementService
+	invoicing      invoicingService
+	reconciliation reconciliationService
 
 	db database.Service
 }
@@ -87,6 +129,10 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 		authorizations: deps.Authorizations,
 		merchants:      deps.Merchants,
 		acquiring:      deps.Acquiring,
+		payouts:        deps.Payouts,
+		settlements:    deps.Settlements,
+		invoicing:      deps.Invoicing,
+		reconciliation: deps.Reconciliation,
 		db:             deps.Database,
 	}
 
