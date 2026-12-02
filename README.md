@@ -37,7 +37,9 @@ PesaLink payouts, e-invoicing, and three-way reconciliation.
 | Parties / cardholder onboarding with KYC state machine | Implemented |
 | Card programs, cards, controls, velocity limits | Implemented |
 | Issuing authorization decisioning, reversal, expiry release | Implemented |
-| Clearing capture, force-post, multi-clearing | Planned (needs ledger `CaptureHold`) |
+| Ledger hold capture (partial, multi-capture, remainder release) | Implemented |
+| Clearing match, force-post, multi-clearing | Implemented |
+| Issuer fee recognition with statutory tax split | Implemented |
 | Acquiring, merchants, MDR waterfall | Planned |
 | ISO 8583 switching and simulator | Planned (profiles in `configs/iso8583`) |
 | Settlement, FX, stablecoin, PesaLink payouts | Planned |
@@ -77,6 +79,11 @@ Implemented:
 - `POST /api/v1/tax/packages/reload` — reload rule packages from disk
 - `GET /api/v1/tax/liabilities` — aggregated statutory liabilities
   (`merchant_id`, `currency`, `from`, `to` filters)
+- `POST /api/v1/parties` — party onboarding
+- `POST /api/v1/cards` — card issuance (tokenized, no PAN storage)
+- `PATCH /api/v1/cards/{id}/controls` — spend controls and velocity limits
+- `POST /api/v1/issuing/cards/{id}/freeze` / `unfreeze` — card lifecycle
+- `GET /api/v1/issuing/authorizations/{id}` — authorization decision lookup
 - `GET /health`, `GET /ready` — liveness and readiness (database-backed)
 
 All other routes are registered placeholders returning structured `501` responses;
