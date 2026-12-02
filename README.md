@@ -40,10 +40,14 @@ PesaLink payouts, e-invoicing, and three-way reconciliation.
 | Ledger hold capture (partial, multi-capture, remainder release) | Implemented |
 | Clearing match, force-post, multi-clearing | Implemented |
 | Issuer fee recognition with statutory tax split | Implemented |
-| Acquiring, merchants, MDR waterfall | Planned |
+| Acquiring, merchants, MDR waterfall, capture/refund state machine | Implemented |
+| Acquiring clearing batch ingestion and matching | Implemented |
+| Merchant settlement batches and treasury positions | Implemented |
+| Payout orchestration, PesaLink adapter + simulator | Implemented |
+| Invoicing with eTIMS-style authority simulator | Implemented |
+| Three-way reconciliation with break classification | Implemented |
 | ISO 8583 switching and simulator | Planned (profiles in `configs/iso8583`) |
-| Settlement, FX, stablecoin, PesaLink payouts | Planned |
-| Invoicing / eTIMS adapter, reconciliation | Planned |
+| FX, stablecoin treasury settlement | Planned |
 
 ## Issuing authorization decisioning
 
