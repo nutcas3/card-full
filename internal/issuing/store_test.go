@@ -40,8 +40,8 @@ func newFixture(t *testing.T) fixture {
 		t.Fatalf("create asset: %v", err)
 	}
 	account, err := ledgerService.CreateAccount(ctx, ledger.Account{
-		Class:         ledger.AccountClassAsset,
-		NormalBalance: ledger.NormalBalanceDebit,
+		Class:         ledger.AccountClassLiability,
+		NormalBalance: ledger.NormalBalanceCredit,
 		AssetCode:     asset.Code,
 	})
 	if err != nil {

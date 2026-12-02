@@ -26,19 +26,19 @@ func newDecisionFixture(t *testing.T, controls issuing.Controls, funding string)
 
 	ledgerService := ledger.NewSQLService(f.db.DB())
 
-	revenue, err := ledgerService.CreateAccount(ctx, ledger.Account{
-		Class: ledger.AccountClassRevenue, NormalBalance: ledger.NormalBalanceCredit, AssetCode: "KES",
+	bank, err := ledgerService.CreateAccount(ctx, ledger.Account{
+		Class: ledger.AccountClassAsset, NormalBalance: ledger.NormalBalanceDebit, AssetCode: "KES",
 	})
 	if err != nil {
-		t.Fatalf("create revenue account: %v", err)
+		t.Fatalf("create bank account: %v", err)
 	}
 	amount := decimal.RequireFromString(funding)
 	entry := ledger.JournalEntry{
 		IdempotencyKey: "funding-1", Type: "FUNDING", OccurredAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
 	}
 	postings := []ledger.Posting{
-		{AccountID: f.account.ID, AssetCode: "KES", Amount: amount, Direction: ledger.PostingDirectionDebit, Sequence: 1},
-		{AccountID: revenue.ID, AssetCode: "KES", Amount: amount, Direction: ledger.PostingDirectionCredit, Sequence: 2},
+		{AccountID: bank.ID, AssetCode: "KES", Amount: amount, Direction: ledger.PostingDirectionDebit, Sequence: 1},
+		{AccountID: f.account.ID, AssetCode: "KES", Amount: amount, Direction: ledger.PostingDirectionCredit, Sequence: 2},
 	}
 	if _, err := ledgerService.PostJournal(ctx, entry, postings); err != nil {
 		t.Fatalf("post funding journal: %v", err)
