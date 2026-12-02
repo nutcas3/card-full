@@ -47,6 +47,8 @@ type BalanceService interface {
 type HoldService interface {
 	PlaceHold(ctx context.Context, hold Hold) (Hold, error)
 	ReleaseHold(ctx context.Context, holdID string) (Hold, error)
+	CaptureHold(ctx context.Context, request CaptureHoldRequest) (CaptureResult, error)
+	GetHold(ctx context.Context, holdID string) (Hold, error)
 }
 
 type Service interface {

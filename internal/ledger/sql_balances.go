@@ -50,7 +50,7 @@ func accountBalance(ctx context.Context, conn bun.IConn, account Account) (decim
 func activeHoldAmount(ctx context.Context, conn bun.IConn, accountID string, at time.Time) (decimal.Decimal, error) {
 	var held decimal.Decimal
 	if err := conn.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(amount), 0)
+		SELECT COALESCE(SUM(amount - captured_amount), 0)
 		FROM ledger_holds
 		WHERE account_id = ?::uuid
 		  AND status = 'ACTIVE'

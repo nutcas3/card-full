@@ -11,7 +11,7 @@ import (
 	"github.com/uptrace/bun"
 )
 
-const holdColumns = "id::text, account_id::text, asset_code, amount, status, COALESCE(reference_type, ''), COALESCE(reference_id, ''), idempotency_key, expires_at, COALESCE(captured_journal_entry_id::text, ''), COALESCE(release_journal_entry_id::text, ''), COALESCE(request_hash, ''), metadata, created_at, updated_at, released_at"
+const holdColumns = "id::text, account_id::text, asset_code, amount, captured_amount, status, COALESCE(reference_type, ''), COALESCE(reference_id, ''), idempotency_key, expires_at, COALESCE(captured_journal_entry_id::text, ''), COALESCE(release_journal_entry_id::text, ''), COALESCE(request_hash, ''), metadata, created_at, updated_at, released_at"
 
 func (s *SQLService) PlaceHold(ctx context.Context, hold Hold) (Hold, error) {
 	if hold.Status == "" {
@@ -121,6 +121,10 @@ func (s *SQLService) placeHoldTx(ctx context.Context, tx bun.Tx, hold Hold, requ
 	return placed, nil
 }
 
+func (s *SQLService) GetHold(ctx context.Context, holdID string) (Hold, error) {
+	return getHold(ctx, s.db, holdID)
+}
+
 func (s *SQLService) ReleaseHold(ctx context.Context, holdID string) (Hold, error) {
 	if _, err := uuid.Parse(holdID); err != nil {
 		return Hold{}, fmt.Errorf("%w: hold id must be a UUID", ErrInvalidHold)
@@ -196,6 +200,7 @@ func scanHold(row rowScanner) (Hold, error) {
 		&hold.AccountID,
 		&hold.AssetCode,
 		&hold.Amount,
+		&hold.CapturedAmount,
 		&status,
 		&hold.ReferenceType,
 		&hold.ReferenceID,

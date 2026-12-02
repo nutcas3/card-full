@@ -118,6 +118,7 @@ type Hold struct {
 	AccountID              string          `json:"account_id"`
 	AssetCode              string          `json:"asset_code"`
 	Amount                 decimal.Decimal `json:"amount"`
+	CapturedAmount         decimal.Decimal `json:"captured_amount"`
 	Status                 HoldStatus      `json:"status"`
 	ReferenceType          string          `json:"reference_type,omitempty"`
 	ReferenceID            string          `json:"reference_id,omitempty"`
@@ -130,4 +131,17 @@ type Hold struct {
 	CreatedAt              time.Time       `json:"created_at,omitempty"`
 	UpdatedAt              time.Time       `json:"updated_at,omitempty"`
 	ReleasedAt             *time.Time      `json:"released_at,omitempty"`
+}
+
+type CaptureHoldRequest struct {
+	HoldID                string          `json:"hold_id"`
+	Amount                decimal.Decimal `json:"amount"`
+	CounterpartyAccountID string          `json:"counterparty_account_id"`
+	Entry                 JournalEntry    `json:"entry"`
+	ReleaseRemainder      bool            `json:"release_remainder,omitempty"`
+}
+
+type CaptureResult struct {
+	Hold    Hold         `json:"hold"`
+	Journal JournalEntry `json:"journal"`
 }
