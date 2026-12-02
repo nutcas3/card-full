@@ -433,6 +433,22 @@ func sequencePostings(postings []ledger.Posting) {
 	}
 }
 
+// StaticAuthorizer is a sandbox Authorizer adapter that approves every
+// request with a fixed approval code. It exists so the acquiring API can run
+// end-to-end in development without a network connection; production wiring
+// is the ISO 8583 switch adapter.
+type StaticAuthorizer struct {
+	ApprovalCode string
+}
+
+func (a StaticAuthorizer) Authorize(_ context.Context, _ AuthorizeRequest) (AuthorizationOutcome, error) {
+	code := a.ApprovalCode
+	if code == "" {
+		code = "000000"
+	}
+	return AuthorizationOutcome{Approved: true, ResponseCode: "00", ApprovalCode: code}, nil
+}
+
 func occurredOrNow(value time.Time) time.Time {
 	if value.IsZero() {
 		return time.Now().UTC()

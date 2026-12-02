@@ -8,6 +8,7 @@ import (
 
 	_ "github.com/joho/godotenv/autoload"
 
+	"full_card/internal/acquiring"
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
@@ -29,6 +30,20 @@ type authorizationReader interface {
 	GetAuthorization(ctx context.Context, id string) (issuing.Authorization, error)
 }
 
+type merchantStore interface {
+	CreateMerchant(ctx context.Context, input acquiring.CreateMerchantInput) (acquiring.Merchant, error)
+	UpdateMerchantStatus(ctx context.Context, id string, status acquiring.MerchantStatus) (acquiring.Merchant, error)
+	CreateFeeSchedule(ctx context.Context, merchantID string, input acquiring.CreateFeeScheduleInput) (acquiring.FeeSchedule, error)
+}
+
+type acquiringService interface {
+	Authorize(ctx context.Context, request acquiring.AuthorizeRequest) (acquiring.Transaction, error)
+	Capture(ctx context.Context, request acquiring.CaptureRequest) (acquiring.Transaction, error)
+	Reverse(ctx context.Context, idempotencyKey, transactionID string) (acquiring.Transaction, error)
+	Refund(ctx context.Context, request acquiring.RefundRequest) (acquiring.Transaction, error)
+	Transaction(ctx context.Context, id string) (acquiring.Transaction, error)
+}
+
 type Dependencies struct {
 	Database       database.Service
 	TaxEngine      tax.Engine
@@ -36,6 +51,8 @@ type Dependencies struct {
 	Parties        partyStore
 	Cards          cardStore
 	Authorizations authorizationReader
+	Merchants      merchantStore
+	Acquiring      acquiringService
 }
 
 type Server struct {
@@ -47,6 +64,8 @@ type Server struct {
 	parties        partyStore
 	cards          cardStore
 	authorizations authorizationReader
+	merchants      merchantStore
+	acquiring      acquiringService
 
 	db database.Service
 }
@@ -66,6 +85,8 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 		parties:        deps.Parties,
 		cards:          deps.Cards,
 		authorizations: deps.Authorizations,
+		merchants:      deps.Merchants,
+		acquiring:      deps.Acquiring,
 		db:             deps.Database,
 	}
 
