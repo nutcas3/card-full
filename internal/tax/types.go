@@ -164,3 +164,23 @@ func (StarterEngine) Reload(context.Context) error {
 func (StarterEngine) ActivePackages(context.Context, time.Time) ([]PackageInfo, error) {
 	return nil, ErrNotImplemented
 }
+
+func CollectedTotal(calculation Calculation) decimal.Decimal {
+	total := decimal.Zero
+	for _, item := range calculation.Items {
+		if item.LiabilityDirection == LiabilityDirectionCollected {
+			total = total.Add(item.Amount)
+		}
+	}
+	return total
+}
+
+func WithheldTotal(calculation Calculation) decimal.Decimal {
+	total := decimal.Zero
+	for _, item := range calculation.Items {
+		if item.LiabilityDirection == LiabilityDirectionWithheld {
+			total = total.Add(item.Amount)
+		}
+	}
+	return total
+}
