@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS payouts;
+DROP TYPE IF EXISTS payout_status;

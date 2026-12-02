@@ -3,9 +3,17 @@ package payouts
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
+)
+
+var (
+	ErrInvalidPayout       = errors.New("payouts: invalid payout")
+	ErrInvalidTransition   = errors.New("payouts: invalid status transition")
+	ErrNotFound            = errors.New("payouts: payout not found")
+	ErrIdempotencyConflict = errors.New("payouts: idempotency key conflict")
 )
 
 type Status string
@@ -13,7 +21,6 @@ type Status string
 const (
 	StatusCreated           Status = "CREATED"
 	StatusComplianceChecked Status = "COMPLIANCE_CHECKED"
-	StatusQuoteLocked       Status = "QUOTE_LOCKED"
 	StatusFundsReserved     Status = "FUNDS_RESERVED"
 	StatusSubmitted         Status = "SUBMITTED"
 	StatusAccepted          Status = "ACCEPTED"
@@ -24,36 +31,81 @@ const (
 	StatusClosed            Status = "CLOSED"
 )
 
-type Instruction struct {
-	ID             string          `json:"id"`
-	Rail           string          `json:"rail"`
-	BeneficiaryRef string          `json:"beneficiary_ref"`
-	Amount         decimal.Decimal `json:"amount"`
-	Currency       string          `json:"currency"`
-	Status         Status          `json:"status"`
-	IdempotencyKey string          `json:"idempotency_key"`
-	ProviderRef    string          `json:"provider_ref,omitempty"`
-	FailureReason  string          `json:"failure_reason,omitempty"`
-	CreatedAt      time.Time       `json:"created_at"`
-	UpdatedAt      time.Time       `json:"updated_at"`
+// validTransitions encodes the payout orchestration state machine. SETTLED and
+// CLOSED are terminal for successful payouts; FAILED payouts release reserved
+// funds and close unless the source funds were crypto, in which case the
+// refund queue handles stablecoin conversion back.
+var validTransitions = map[Status][]Status{
+	StatusCreated:           {StatusComplianceChecked, StatusFailed},
+	StatusComplianceChecked: {StatusFundsReserved, StatusFailed},
+	StatusFundsReserved:     {StatusSubmitted, StatusFailed},
+	StatusSubmitted:         {StatusAccepted, StatusPending, StatusSettled, StatusFailed},
+	StatusAccepted:          {StatusPending, StatusSettled, StatusFailed},
+	StatusPending:           {StatusSettled, StatusFailed},
+	StatusSettled:           {StatusClosed},
+	StatusFailed:            {StatusRefundQueued, StatusClosed},
+	StatusRefundQueued:      {StatusClosed},
 }
 
-type RailAdapter interface {
-	Lookup(ctx context.Context, beneficiaryRef string) (map[string]string, error)
-	Submit(ctx context.Context, instruction Instruction) (Instruction, error)
-	Status(ctx context.Context, providerRef string) (Status, error)
+func ValidateTransition(from, to Status) error {
+	for _, candidate := range validTransitions[from] {
+		if candidate == to {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: cannot move payout from %s to %s", ErrInvalidTransition, from, to)
 }
 
-var ErrNotImplemented = errors.New("payout rail adapter is not implemented yet")
+type Payout struct {
+	ID                string          `json:"id"`
+	IdempotencyKey    string          `json:"idempotency_key"`
+	MerchantID        string          `json:"merchant_id"`
+	Rail              string          `json:"rail"`
+	Amount            decimal.Decimal `json:"amount"`
+	AssetCode         string          `json:"asset_code"`
+	Destination       map[string]any  `json:"destination"`
+	Status            Status          `json:"status"`
+	HoldID            string          `json:"hold_id,omitempty"`
+	ProviderReference string          `json:"provider_reference,omitempty"`
+	FailureReason     string          `json:"failure_reason,omitempty"`
+	SettlementBatchID string          `json:"settlement_batch_id,omitempty"`
+	RequestHash       string          `json:"request_hash"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+}
 
-type StarterRailAdapter struct{}
+// RailSubmission is the rail adapter's response to payout initiation.
+type RailSubmission struct {
+	ProviderReference string `json:"provider_reference"`
+	Accepted          bool   `json:"accepted"`
+	FailureReason     string `json:"failure_reason,omitempty"`
+}
 
-func (StarterRailAdapter) Lookup(context.Context, string) (map[string]string, error) {
-	return nil, ErrNotImplemented
+// RailStatus reports the provider-side state of a submitted payout.
+type RailStatus struct {
+	Settled       bool   `json:"settled"`
+	Failed        bool   `json:"failed"`
+	FailureReason string `json:"failure_reason,omitempty"`
 }
-func (StarterRailAdapter) Submit(_ context.Context, instruction Instruction) (Instruction, error) {
-	return instruction, ErrNotImplemented
+
+// Rail is the payout rail port. Implementations map orchestration requests to
+// rail-specific initiation models — PesaLink uses ISO 20022 pacs.008/pacs.002
+// semantics — while the orchestration state machine stays rail-agnostic.
+type Rail interface {
+	Name() string
+	Submit(ctx context.Context, payout Payout) (RailSubmission, error)
+	Status(ctx context.Context, providerReference string) (RailStatus, error)
 }
-func (StarterRailAdapter) Status(context.Context, string) (Status, error) {
-	return StatusPending, ErrNotImplemented
+
+// Screener is the compliance port consulted before funds are reserved. The
+// fixture implementation passes everything; production adapters wire sanction
+// and exposure screening.
+type Screener interface {
+	ScreenDestination(ctx context.Context, destination map[string]any) error
 }
+
+type passThroughScreener struct{}
+
+func (passThroughScreener) ScreenDestination(context.Context, map[string]any) error { return nil }
+
+func PassThroughScreener() Screener { return passThroughScreener{} }
