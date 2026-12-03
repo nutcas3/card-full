@@ -120,11 +120,22 @@ func (s *DecisionService) captureClearedAuthorization(ctx context.Context, reque
 		return ClearingRecord{}, fmt.Errorf("load authorization hold: %w", err)
 	}
 	remaining := hold.Amount.Sub(hold.CapturedAmount)
-	captureAmount := decimal.Min(request.Amount, remaining)
+	// cross-currency presentments capture at the guaranteed estimate rate —
+	// the fixed-rate model: cardholders pay what the authorization-time
+	// estimate sized, and rate movement realizes as house variance below.
+	fundingVolume := request.Amount
+	if authorization.FXEstimate != nil && request.Currency == authorization.FXEstimate.BaseAsset {
+		scale := int32(2)
+		if asset, err := s.ledger.GetAsset(ctx, hold.AssetCode); err == nil {
+			scale = asset.Scale
+		}
+		fundingVolume = request.Amount.Mul(authorization.FXEstimate.Rate).Round(scale)
+	}
+	captureAmount := decimal.Min(fundingVolume, remaining)
 	if !captureAmount.IsPositive() {
 		return s.forcePostLinked(ctx, request, requestHash, authorization.ID)
 	}
-	mismatch := request.Amount.Sub(captureAmount)
+	mismatch := fundingVolume.Sub(captureAmount)
 	if mismatch.IsNegative() {
 		mismatch = decimal.Zero
 	}
@@ -144,6 +155,10 @@ func (s *DecisionService) captureClearedAuthorization(ctx context.Context, reque
 	})
 	if err != nil {
 		return ClearingRecord{}, fmt.Errorf("capture authorization hold: %w", err)
+	}
+
+	if err := s.realizeFXVariance(ctx, request, authorization, capture.Journal); err != nil {
+		return ClearingRecord{}, err
 	}
 
 	cleared := capture.Hold.CapturedAmount.GreaterThanOrEqual(authorization.Amount)
@@ -232,4 +247,68 @@ func (s *DecisionService) insertClearingRecord(ctx context.Context, record Clear
 		return existing, nil
 	}
 	return ClearingRecord{}, fmt.Errorf("insert clearing record: %w", err)
+}
+
+// realizeFXVariance posts the house gain or loss from rate movement between
+// the authorization-time estimate and the clearing-time actual, on the
+// captured volume. Zero variance posts nothing; without variance accounts
+// configured the movement is recorded in journal metadata only when the
+// position is not configured — the guarantee is a product decision, so an
+// unconfigured deployment fails rather than silently absorbing the cost.
+func (s *DecisionService) realizeFXVariance(ctx context.Context, request ClearingRequest, authorization Authorization, captureJournal ledger.JournalEntry) error {
+	estimate := authorization.FXEstimate
+	if estimate == nil || request.Currency != estimate.BaseAsset || s.fx == nil || s.fx.Rates == nil {
+		return nil
+	}
+	actualRate, err := s.fx.Rates.Rate(ctx, estimate.BaseAsset, estimate.QuoteAsset, request.OccurredAt)
+	if err != nil {
+		return fmt.Errorf("load clearing-time rate: %w", err)
+	}
+	movement := actualRate.Sub(estimate.Rate)
+	if movement.IsZero() {
+		return nil
+	}
+	scale := int32(2)
+	if asset, assetErr := s.ledger.GetAsset(ctx, estimate.QuoteAsset); assetErr == nil {
+		scale = asset.Scale
+	}
+	variance := request.Amount.Mul(movement).Round(scale)
+	if variance.IsZero() {
+		return nil
+	}
+	if s.fx.PositionAccountID == "" || s.fx.GainAccountID == "" || s.fx.LossAccountID == "" {
+		return fmt.Errorf("%w: variance %s realized without configured variance accounts", ErrCrossCurrencyUnsupported, variance)
+	}
+	var postings []ledger.Posting
+	if variance.IsPositive() {
+		// funding currency depreciated: the guaranteed rate cost the house
+		postings = []ledger.Posting{
+			{AccountID: s.fx.LossAccountID, AssetCode: estimate.QuoteAsset, Direction: ledger.PostingDirectionDebit, Amount: variance, Sequence: 1},
+			{AccountID: s.fx.PositionAccountID, AssetCode: estimate.QuoteAsset, Direction: ledger.PostingDirectionCredit, Amount: variance, Sequence: 2},
+		}
+	} else {
+		postings = []ledger.Posting{
+			{AccountID: s.fx.PositionAccountID, AssetCode: estimate.QuoteAsset, Direction: ledger.PostingDirectionDebit, Amount: variance.Abs(), Sequence: 1},
+			{AccountID: s.fx.GainAccountID, AssetCode: estimate.QuoteAsset, Direction: ledger.PostingDirectionCredit, Amount: variance.Abs(), Sequence: 2},
+		}
+	}
+	_, err = s.ledger.PostJournal(ctx, ledger.JournalEntry{
+		IdempotencyKey: "clearing-fx-variance:" + request.IdempotencyKey,
+		Type:           "FX_REALIZED_VARIANCE",
+		ReferenceType:  "clearing_record",
+		ReferenceID:    request.IdempotencyKey,
+		Status:         ledger.JournalStatusPosted,
+		OccurredAt:     request.OccurredAt,
+		Metadata: map[string]any{
+			"base_asset":      estimate.BaseAsset,
+			"quote_asset":     estimate.QuoteAsset,
+			"estimate_rate":   estimate.Rate.String(),
+			"actual_rate":     actualRate.String(),
+			"capture_journal": captureJournal.ID,
+		},
+	}, postings)
+	if err != nil {
+		return fmt.Errorf("post clearing fx variance: %w", err)
+	}
+	return nil
 }

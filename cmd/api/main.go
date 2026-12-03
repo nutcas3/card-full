@@ -168,7 +168,13 @@ func main() {
 	// explicit development escape hatch, never acceptable in production.
 	var authenticator authn.Authenticator
 	if os.Getenv("AUTH_DISABLED") != "true" {
-		authenticator = authn.NewAPIKeyAuthenticator(db.DB())
+		apiKeys := authn.NewAPIKeyAuthenticator(db.DB())
+		authenticator = apiKeys
+		// OIDC composes with API keys when configured: services keep keys,
+		// operators use the identity provider.
+		if issuer, audience, jwksURL := os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_AUDIENCE"), os.Getenv("OIDC_JWKS_URL"); issuer != "" && audience != "" && jwksURL != "" {
+			authenticator = authn.ChainAuthenticator{Authenticators: []authn.Authenticator{apiKeys, authn.NewOIDCAuthenticator(issuer, audience, jwksURL)}}
+		}
 	}
 
 	apiServer := server.NewServer(cfg, server.Dependencies{

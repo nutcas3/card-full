@@ -52,6 +52,7 @@ type Authorization struct {
 	ExpiresAt      *time.Time          `json:"expires_at,omitempty"`
 	CreatedAt      time.Time           `json:"created_at"`
 	UpdatedAt      time.Time           `json:"updated_at"`
+	FXEstimate     *FXEstimate         `json:"fx_estimate,omitempty"`
 }
 
 type AuthorizationRequest struct {

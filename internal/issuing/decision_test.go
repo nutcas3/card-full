@@ -14,9 +14,13 @@ import (
 
 type decisionFixture struct {
 	fixture
-	decisions *issuing.DecisionService
-	ledger    *ledger.SQLService
-	card      issuing.Card
+	decisions  *issuing.DecisionService
+	ledger     *ledger.SQLService
+	card       issuing.Card
+	fxPosition ledger.Account
+	fxGain     ledger.Account
+	fxLoss     ledger.Account
+	fxRates    *mutableRateSource
 }
 
 func newDecisionFixture(t *testing.T, controls issuing.Controls, funding string) decisionFixture {

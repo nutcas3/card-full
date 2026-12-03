@@ -3,6 +3,7 @@ package issuing
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -14,9 +15,9 @@ func saveAuthorization(ctx context.Context, conn bun.IConn, authorization Author
 	row := conn.QueryRowContext(ctx, `
 		INSERT INTO card_authorizations (
 			idempotency_key, card_id, amount, asset_code, mcc, country, channel, stan, rrn,
-			status, response_code, reason, hold_id, request_hash, occurred_at, expires_at
+			status, response_code, reason, hold_id, request_hash, occurred_at, expires_at, fx_estimate
 		)
-		VALUES (?, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?, ?)
+		VALUES (?, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?, ?, ?::jsonb)
 		RETURNING `+authorizationColumns,
 		authorization.IdempotencyKey,
 		authorization.CardID,
@@ -34,6 +35,7 @@ func saveAuthorization(ctx context.Context, conn bun.IConn, authorization Author
 		authorization.RequestHash,
 		authorization.OccurredAt.UTC(),
 		nullableTime(authorization.ExpiresAt),
+		fxEstimateJSON(authorization),
 	)
 	return scanAuthorization(row)
 }
@@ -75,12 +77,13 @@ func authorizationVelocityStats(ctx context.Context, conn bun.IConn, cardID stri
 	return stats, nil
 }
 
-const authorizationColumns = `id::text, idempotency_key, card_id::text, amount, asset_code, COALESCE(mcc, ''), COALESCE(country, ''), channel, stan, rrn, status, response_code, COALESCE(reason, ''), COALESCE(hold_id::text, ''), request_hash, occurred_at, expires_at, created_at, updated_at`
+const authorizationColumns = `id::text, idempotency_key, card_id::text, amount, asset_code, COALESCE(mcc, ''), COALESCE(country, ''), channel, stan, rrn, status, response_code, COALESCE(reason, ''), COALESCE(hold_id::text, ''), request_hash, occurred_at, expires_at, created_at, updated_at, fx_estimate`
 
 func scanAuthorization(row interface{ Scan(...any) error }) (Authorization, error) {
 	var authorization Authorization
 	var status, channel string
 	var expiresAt sql.NullTime
+	var fxEstimate []byte
 	if err := row.Scan(
 		&authorization.ID,
 		&authorization.IdempotencyKey,
@@ -101,8 +104,15 @@ func scanAuthorization(row interface{ Scan(...any) error }) (Authorization, erro
 		&expiresAt,
 		&authorization.CreatedAt,
 		&authorization.UpdatedAt,
+		&fxEstimate,
 	); err != nil {
 		return Authorization{}, err
+	}
+	if len(fxEstimate) > 0 {
+		var estimate FXEstimate
+		if err := json.Unmarshal(fxEstimate, &estimate); err == nil {
+			authorization.FXEstimate = &estimate
+		}
 	}
 	authorization.Status = AuthorizationStatus(status)
 	authorization.Channel = Channel(channel)
@@ -177,4 +187,15 @@ func expirableAuthorizations(ctx context.Context, conn bun.IConn, now time.Time)
 		return nil, fmt.Errorf("scan expirable authorizations: %w", err)
 	}
 	return authorizations, nil
+}
+
+func fxEstimateJSON(authorization Authorization) any {
+	if authorization.FXEstimate == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(authorization.FXEstimate)
+	if err != nil {
+		return nil
+	}
+	return string(encoded)
 }

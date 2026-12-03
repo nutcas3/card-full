@@ -14,6 +14,8 @@ import (
 	"github.com/uptrace/bun"
 
 	"full_card/internal/ledger"
+
+	"github.com/shopspring/decimal"
 )
 
 const (
@@ -31,11 +33,20 @@ type DecisionService struct {
 	db     *bun.DB
 	cards  *SQLStore
 	ledger ledger.Service
+	fx     *FXConfig
 	now    func() time.Time
 }
 
 func NewDecisionService(db *bun.DB, cards *SQLStore, ledgerService ledger.Service) *DecisionService {
 	return &DecisionService{db: db, cards: cards, ledger: ledgerService, now: time.Now}
+}
+
+// WithFX enables cross-currency authorization and clearing under the
+// fixed-rate guarantee model: holds size at the authorization-time estimated
+// rate and the house realizes variance against the clearing-time actual.
+func (s *DecisionService) WithFX(config FXConfig) *DecisionService {
+	s.fx = &config
+	return s
 }
 
 func authorizationRequestHash(request AuthorizationRequest) (string, error) {
@@ -168,10 +179,14 @@ func (s *DecisionService) evaluateVelocity(ctx context.Context, card Card, reque
 }
 
 func (s *DecisionService) approve(ctx context.Context, card Card, request AuthorizationRequest, requestHash string) (Authorization, error) {
+	holdAmount, fundingAsset, estimate, err := s.sizeHold(ctx, card, request)
+	if err != nil {
+		return Authorization{}, err
+	}
 	hold, err := s.ledger.PlaceHold(ctx, ledger.Hold{
 		AccountID:      card.LedgerAccountID,
-		AssetCode:      request.Currency,
-		Amount:         request.Amount,
+		AssetCode:      fundingAsset,
+		Amount:         holdAmount,
 		ReferenceType:  authorizationHoldReferenceType,
 		ReferenceID:    request.IdempotencyKey,
 		IdempotencyKey: "card-auth-hold:" + request.IdempotencyKey,
@@ -185,6 +200,11 @@ func (s *DecisionService) approve(ctx context.Context, card Card, request Author
 	}
 
 	authorization, err := s.recordDecision(ctx, request, requestHash, AuthorizationStatusApproved, ResponseApproved, "", hold.ID)
+	if err == nil && estimate != nil {
+		if updated, updateErr := s.attachEstimate(ctx, authorization.ID, estimate); updateErr == nil {
+			authorization = updated
+		}
+	}
 	if err != nil {
 		if releaseErr := s.releaseHoldBestEffort(hold.ID); releaseErr != nil {
 			return Authorization{}, fmt.Errorf("record authorization: %w (additionally failed to release hold %s: %v)", err, hold.ID, releaseErr)
@@ -253,4 +273,41 @@ func containsString(values []string, target string) bool {
 
 func (s *DecisionService) GetAuthorization(ctx context.Context, id string) (Authorization, error) {
 	return authorizationByID(ctx, s.db, id)
+}
+
+// sizeHold determines the hold amount and asset. Same-currency
+// authorizations hold the transaction amount unchanged. Cross-currency
+// authorizations convert at the authorization-time estimate — the immutable
+// FXEstimate records the rate; original amounts are never overwritten.
+func (s *DecisionService) sizeHold(ctx context.Context, card Card, request AuthorizationRequest) (decimal.Decimal, string, *FXEstimate, error) {
+	account, err := s.ledger.GetAccount(ctx, card.LedgerAccountID)
+	if err != nil {
+		return decimal.Zero, "", nil, fmt.Errorf("load funding account: %w", err)
+	}
+	fundingAsset := account.AssetCode
+	if request.Currency == fundingAsset {
+		return request.Amount, fundingAsset, nil, nil
+	}
+	if s.fx == nil {
+		return decimal.Zero, "", nil, ErrCrossCurrencyUnsupported
+	}
+	asset, err := s.ledger.GetAsset(ctx, fundingAsset)
+	if err != nil {
+		return decimal.Zero, "", nil, fmt.Errorf("load funding asset: %w", err)
+	}
+	amount, estimate, err := s.fx.convertAtEstimate(ctx, request.Amount, request.Currency, fundingAsset, asset.Scale, request.OccurredAt)
+	if err != nil {
+		return decimal.Zero, "", nil, err
+	}
+	return amount, fundingAsset, estimate, nil
+}
+
+func (s *DecisionService) attachEstimate(ctx context.Context, authorizationID string, estimate *FXEstimate) (Authorization, error) {
+	encoded, err := json.Marshal(estimate)
+	if err != nil {
+		return Authorization{}, err
+	}
+	return scanAuthorization(s.db.QueryRowContext(ctx, `
+		UPDATE card_authorizations SET fx_estimate = ?::jsonb, updated_at = NOW() WHERE id = ?::uuid
+		RETURNING `+authorizationColumns, string(encoded), authorizationID))
 }
