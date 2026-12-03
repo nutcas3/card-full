@@ -26,6 +26,7 @@ package platformerrors
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 type Kind int
@@ -104,8 +105,7 @@ func EKind(op string, kind Kind, err error) error {
 // KindOf classifies any error: the nearest Error in the chain wins, then the
 // sentinel registry, then internal. Classification never scans messages.
 func KindOf(err error) Kind {
-	var shaped *Error
-	if errors.As(err, &shaped) {
+	if shaped, ok := errors.AsType[*Error](err); ok {
 		return shaped.Kind
 	}
 	for sentinel, entry := range registry {
@@ -133,14 +133,14 @@ func Ops(err error) []string {
 }
 
 func joinOps(path []string) string {
-	out := ""
+	var out strings.Builder
 	for index, op := range path {
 		if index > 0 {
-			out += " > "
+			out.WriteString(" > ")
 		}
-		out += op
+		out.WriteString(op)
 	}
-	return out
+	return out.String()
 }
 
 // rootCause walks to the deepest error — the sentinel or low-level failure

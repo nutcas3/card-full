@@ -224,7 +224,7 @@ func main() {
 	var publisher events.Publisher = events.LogPublisher{}
 	if secret, endpoints := os.Getenv("WEBHOOK_SECRET"), os.Getenv("WEBHOOK_ENDPOINTS"); secret != "" && endpoints != "" {
 		mapping := map[string]string{}
-		for _, entry := range strings.Split(endpoints, ",") {
+		for entry := range strings.SplitSeq(endpoints, ",") {
 			prefix, url, _ := strings.Cut(entry, "=")
 			mapping[strings.TrimSpace(prefix)] = strings.TrimSpace(url)
 		}
