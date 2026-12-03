@@ -120,9 +120,11 @@ func ParserFor(format string) (FileParser, error) {
 		return csvClearingParser{}, nil
 	case "json":
 		return jsonClearingParser{}, nil
+	case "ipm":
+		return ipmParser{}, nil
+	case "base2":
+		return base2Parser{}, nil
 	default:
 		return nil, fmt.Errorf("%w: unsupported clearing format %q", ErrInvalidRequest, format)
 	}
 }
-
-
