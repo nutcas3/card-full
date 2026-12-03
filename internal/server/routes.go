@@ -24,6 +24,8 @@ func (s *Server) Routes() http.Handler {
 	s.settlementsRoute(mux)
 	s.reconciliationRoute(mux)
 	s.ledgerRoute(mux)
+	s.fxRoute(mux)
+	s.stablecoinRoute(mux)
 
 	return platformhttp.Chain(
 		s.corsMiddleware(mux),

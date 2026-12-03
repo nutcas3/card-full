@@ -13,11 +13,13 @@ import (
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/fx"
 	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
 	"full_card/internal/payouts"
 	"full_card/internal/reconciliation"
 	"full_card/internal/settlement"
+	"full_card/internal/stablecoin"
 	"full_card/internal/tax"
 )
 
@@ -70,6 +72,17 @@ type reconciliationService interface {
 	IngestEvidence(ctx context.Context, evidence reconciliation.Evidence) (reconciliation.Evidence, error)
 }
 
+type fxService interface {
+	CreateQuote(ctx context.Context, request fx.CreateQuoteRequest) (fx.Quote, error)
+	Convert(ctx context.Context, request fx.ConvertRequest) (fx.Conversion, error)
+}
+
+type treasuryService interface {
+	Initiate(ctx context.Context, request stablecoin.InitiateRequest) (stablecoin.Transfer, error)
+	Get(ctx context.Context, transferID string) (stablecoin.Transfer, error)
+	Refresh(ctx context.Context, transferID string) (stablecoin.Transfer, error)
+}
+
 type acquiringService interface {
 	Authorize(ctx context.Context, request acquiring.AuthorizeRequest) (acquiring.Transaction, error)
 	Capture(ctx context.Context, request acquiring.CaptureRequest) (acquiring.Transaction, error)
@@ -91,6 +104,8 @@ type Dependencies struct {
 	Settlements    settlementService
 	Invoicing      invoicingService
 	Reconciliation reconciliationService
+	Fx             fxService
+	Treasury       treasuryService
 }
 
 type Server struct {
@@ -108,6 +123,8 @@ type Server struct {
 	settlements    settlementService
 	invoicing      invoicingService
 	reconciliation reconciliationService
+	fx             fxService
+	treasury       treasuryService
 
 	db database.Service
 }
@@ -133,6 +150,8 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 		settlements:    deps.Settlements,
 		invoicing:      deps.Invoicing,
 		reconciliation: deps.Reconciliation,
+		fx:             deps.Fx,
+		treasury:       deps.Treasury,
 		db:             deps.Database,
 	}
 

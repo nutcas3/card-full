@@ -13,6 +13,7 @@ import (
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/fx"
 	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
 	"full_card/internal/ledger"
@@ -20,6 +21,7 @@ import (
 	"full_card/internal/reconciliation"
 	"full_card/internal/server"
 	"full_card/internal/settlement"
+	"full_card/internal/stablecoin"
 	"full_card/internal/tax"
 )
 
@@ -77,6 +79,38 @@ func sandboxAcquiringService(db database.Service, ledgerService *ledger.SQLServi
 		RevenueAccountID:          revenue,
 		TaxLiabilityAccountID:     liability,
 	})
+}
+
+// sandboxFxService wires FX quotes and conversions when the house
+// conversion positions are configured. Variance accounts capture realized
+// gain/loss in the platform quote currency.
+func sandboxFxService(db database.Service, ledgerService *ledger.SQLService) *fx.Service {
+	gain := os.Getenv("FX_VARIANCE_GAIN_ACCOUNT_ID")
+	loss := os.Getenv("FX_VARIANCE_LOSS_ACCOUNT_ID")
+	usdCounterparty := os.Getenv("FX_USD_COUNTERPARTY_ACCOUNT_ID")
+	if gain == "" || loss == "" || usdCounterparty == "" {
+		return nil
+	}
+	counterparties := map[string]string{"USD": usdCounterparty}
+	if kes := os.Getenv("FX_KES_COUNTERPARTY_ACCOUNT_ID"); kes != "" {
+		counterparties["KES"] = kes
+	}
+	return fx.NewService(db.DB(), ledgerService, fx.Accounts{
+		CounterpartyAccounts:  counterparties,
+		VarianceGainAccountID: gain,
+		VarianceLossAccountID: loss,
+	})
+}
+
+// sandboxTreasuryService wires stablecoin treasury transfers with the
+// provider simulator when the chain settlement accounts are configured.
+// Production providers are gated on credentials and network certification.
+func sandboxTreasuryService(db database.Service, ledgerService *ledger.SQLService) *stablecoin.Service {
+	usdc := os.Getenv("TREASURY_USDC_SETTLEMENT_ACCOUNT_ID")
+	if usdc == "" || os.Getenv("STABLECOIN_SIMULATOR") != "true" {
+		return nil
+	}
+	return stablecoin.NewService(db.DB(), ledgerService, stablecoin.NewSimulator(), map[string]string{"USDC": usdc}, 12)
 }
 
 func main() {
@@ -141,6 +175,8 @@ func main() {
 		Settlements:    settlementService,
 		Invoicing:      invoicing.NewService(db.DB(), invoicing.NewSimulator()),
 		Reconciliation: reconciliation.NewService(db.DB(), os.Getenv("RECONCILIATION_SUSPENSE_ACCOUNT_ID")),
+		Fx:             sandboxFxService(db, ledgerService),
+		Treasury:       sandboxTreasuryService(db, ledgerService),
 	})
 
 	// Create a done channel to signal when the shutdown is complete
