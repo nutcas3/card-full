@@ -49,6 +49,7 @@ type payoutService interface {
 	Create(ctx context.Context, request payouts.CreateRequest) (payouts.Payout, error)
 	Get(ctx context.Context, payoutID string) (payouts.Payout, error)
 	Refresh(ctx context.Context, payoutID string) (payouts.Payout, error)
+	ByProviderReference(ctx context.Context, reference string) (payouts.Payout, error)
 }
 
 type settlementService interface {
@@ -56,6 +57,7 @@ type settlementService interface {
 	Get(ctx context.Context, batchID string) (settlement.Batch, error)
 	Refresh(ctx context.Context, batchID string) (settlement.Batch, error)
 	Position(ctx context.Context, merchantID string) (settlement.Position, error)
+	PlatformPosition(ctx context.Context) ([]settlement.AssetPosition, error)
 }
 
 type invoicingService interface {
@@ -68,6 +70,7 @@ type invoicingService interface {
 
 type reconciliationService interface {
 	RunAcquiring(ctx context.Context, idempotencyKey string, periodStart, periodEnd time.Time) (reconciliation.Run, error)
+	RunTreasury(ctx context.Context, idempotencyKey string, periodStart, periodEnd time.Time) (reconciliation.Run, error)
 	RunByID(ctx context.Context, runID string) (reconciliation.Run, error)
 	BreaksForRun(ctx context.Context, runID string) ([]reconciliation.Break, error)
 	ResolveBreak(ctx context.Context, breakID, resolution, correctionJournalID string) (reconciliation.Break, error)
@@ -83,6 +86,7 @@ type treasuryService interface {
 	Initiate(ctx context.Context, request stablecoin.InitiateRequest) (stablecoin.Transfer, error)
 	Get(ctx context.Context, transferID string) (stablecoin.Transfer, error)
 	Refresh(ctx context.Context, transferID string) (stablecoin.Transfer, error)
+	ByProviderReference(ctx context.Context, reference string) (stablecoin.Transfer, error)
 }
 
 type acquiringService interface {
@@ -94,6 +98,7 @@ type acquiringService interface {
 }
 
 type Dependencies struct {
+	Callbacks      callbackConfig
 	Authenticator  authn.Authenticator
 	Audit          AuditStore
 	Database       database.Service
@@ -113,8 +118,9 @@ type Dependencies struct {
 }
 
 type Server struct {
-	port int
-	cfg  config.Config
+	callbacks callbackConfig
+	port      int
+	cfg       config.Config
 
 	rateLimiter   *platformhttp.RateLimiter
 	authenticator authn.Authenticator
@@ -163,6 +169,7 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 		reconciliation: deps.Reconciliation,
 		fx:             deps.Fx,
 		treasury:       deps.Treasury,
+		callbacks:      deps.Callbacks,
 		db:             deps.Database,
 	}
 

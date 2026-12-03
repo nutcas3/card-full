@@ -245,6 +245,15 @@ func (s *Service) Get(ctx context.Context, payoutID string) (Payout, error) {
 	return payout, err
 }
 
+// ByProviderReference loads the payout a provider callback refers to.
+func (s *Service) ByProviderReference(ctx context.Context, reference string) (Payout, error) {
+	payout, err := scanPayout(s.db.QueryRowContext(ctx, "SELECT "+payoutColumns+" FROM payouts WHERE provider_reference = ?", reference))
+	if err == sql.ErrNoRows {
+		return Payout{}, fmt.Errorf("%w: provider reference %s", ErrNotFound, reference)
+	}
+	return payout, err
+}
+
 func (s *Service) payoutByKey(ctx context.Context, key string) (Payout, error) {
 	payout, err := scanPayout(s.db.QueryRowContext(ctx, `SELECT `+payoutColumns+` FROM payouts WHERE idempotency_key = ?`, key))
 	if err == sql.ErrNoRows {

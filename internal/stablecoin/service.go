@@ -285,6 +285,15 @@ func (s *Service) transition(ctx context.Context, transferID string, to Status) 
 	return transfer, nil
 }
 
+// ByProviderReference loads the transfer a provider callback refers to.
+func (s *Service) ByProviderReference(ctx context.Context, reference string) (Transfer, error) {
+	transfer, err := scanTransfer(s.db.QueryRowContext(ctx, "SELECT "+transferColumns+" FROM treasury_transfers WHERE provider_reference = ?", reference))
+	if err == sql.ErrNoRows {
+		return Transfer{}, fmt.Errorf("%w: provider reference %s", ErrNotFound, reference)
+	}
+	return transfer, err
+}
+
 func (s *Service) Get(ctx context.Context, transferID string) (Transfer, error) {
 	transfer, err := scanTransfer(s.db.QueryRowContext(ctx, `SELECT `+transferColumns+` FROM treasury_transfers WHERE id = ?::uuid`, transferID))
 	if err == sql.ErrNoRows {

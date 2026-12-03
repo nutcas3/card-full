@@ -33,11 +33,18 @@ func (s *Server) createReconciliationRun(w http.ResponseWriter, r *http.Request)
 		platformhttp.WriteRequestError(w, err)
 		return
 	}
-	if input.Scope != "" && input.Scope != "ACQUIRING" {
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "unsupported reconciliation scope", "only ACQUIRING is implemented")
+	key := platformhttp.IdempotencyKeyFromContext(r.Context())
+	var run reconciliation.Run
+	var err error
+	switch input.Scope {
+	case "", "ACQUIRING":
+		run, err = s.reconciliation.RunAcquiring(r.Context(), key, input.PeriodStart, input.PeriodEnd)
+	case "TREASURY":
+		run, err = s.reconciliation.RunTreasury(r.Context(), key, input.PeriodStart, input.PeriodEnd)
+	default:
+		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "unsupported reconciliation scope", "supported scopes: ACQUIRING, TREASURY")
 		return
 	}
-	run, err := s.reconciliation.RunAcquiring(r.Context(), platformhttp.IdempotencyKeyFromContext(r.Context()), input.PeriodStart, input.PeriodEnd)
 	if err != nil {
 		platformerrors.WriteHTTP(w, r, err)
 		return

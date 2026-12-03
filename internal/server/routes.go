@@ -26,6 +26,7 @@ func (s *Server) Routes() http.Handler {
 	s.ledgerRoute(mux)
 	s.fxRoute(mux)
 	s.stablecoinRoute(mux)
+	s.callbacksRoute(mux)
 
 	return platformhttp.Chain(
 		s.rateLimitMiddleware(s.corsMiddleware(s.auditMutations(s.authorize(mux)))),

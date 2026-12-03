@@ -65,6 +65,7 @@ var routePermissions = map[string]authz.Permission{
 	"POST /api/v1/treasury/transfers":              authz.PermissionTreasuryWrite,
 	"POST /api/v1/treasury/transfers/{id}/refresh": authz.PermissionTreasuryWrite,
 	"GET /api/v1/treasury/transfers/{id}":          authz.PermissionTreasuryRead,
+	"GET /api/v1/treasury/platform-position":       authz.PermissionTreasuryRead,
 }
 
 // authorize enforces the central policy. When the server has no
@@ -77,6 +78,14 @@ func (s *Server) authorize(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r) // health/readiness/root stay unauthenticated
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/callbacks/") {
+			// provider callbacks authenticate by HMAC signature at the
+			// endpoint, not by API key — there is no principal to resolve.
+			// Signature verification, freshness and replay dedupe are the
+			// access control; see callbacks_routes.go.
+			next.ServeHTTP(w, r)
 			return
 		}
 		permission, matched := permissionFor(r.Method, r.URL.Path)

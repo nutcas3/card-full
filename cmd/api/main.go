@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"full_card/internal/acquiring"
@@ -115,6 +116,14 @@ func sandboxTreasuryService(db database.Service, ledgerService *ledger.SQLServic
 	return stablecoin.NewService(db.DB(), ledgerService, stablecoin.NewSimulator(), map[string]string{"USDC": usdc}, 12)
 }
 
+func treasuryServiceWithEvents(db database.Service, ledgerService *ledger.SQLService, emitter *events.Emitter) *stablecoin.Service {
+	service := sandboxTreasuryService(db, ledgerService)
+	if service != nil {
+		service.WithEvents(emitter)
+	}
+	return service
+}
+
 func main() {
 	migrateOnly := flag.Bool("migrate", false, "apply database migrations and exit")
 	flag.Parse()
@@ -177,8 +186,20 @@ func main() {
 		}
 	}
 
+	// Domain-event emission: modules enqueue lifecycle events into the
+	// outbox at state transitions; the dispatcher delivers at-least-once.
+	outbox := events.NewSQLOutbox(db.DB())
+	emitter := events.NewEmitter(outbox)
+	payoutService.WithEvents(emitter)
+	settlementService.WithEvents(emitter)
+	acquiringService := sandboxAcquiringService(db, ledgerService, taxEngine, taxStore)
+	if acquiringService != nil {
+		acquiringService.WithEvents(emitter)
+	}
+
 	apiServer := server.NewServer(cfg, server.Dependencies{
 		Authenticator:  authenticator,
+		Callbacks:      server.CallbackSecretsFromEnv(),
 		Audit:          server.NewSQLAuditStore(db.DB()),
 		Database:       db,
 		TaxEngine:      taxEngine,
@@ -187,18 +208,29 @@ func main() {
 		Cards:          cardStore,
 		Authorizations: decisionService,
 		Merchants:      merchantStore,
-		Acquiring:      sandboxAcquiringService(db, ledgerService, taxEngine, taxStore),
+		Acquiring:      acquiringService,
 		Payouts:        payoutService,
 		Settlements:    settlementService,
 		Invoicing:      invoicing.NewService(db.DB(), invoicing.NewSimulator()),
 		Reconciliation: reconciliation.NewService(db.DB(), os.Getenv("RECONCILIATION_SUSPENSE_ACCOUNT_ID")),
 		Fx:             sandboxFxService(db, ledgerService),
-		Treasury:       sandboxTreasuryService(db, ledgerService),
+		Treasury:       treasuryServiceWithEvents(db, ledgerService, emitter),
 	})
 
-	// Outbox dispatcher: at-least-once domain event delivery with the
-	// structured-log publisher until webhook endpoints are configured.
-	outboxDispatcher := events.NewDispatcher(events.NewSQLOutbox(db.DB()), events.LogPublisher{})
+	// Outbox dispatcher: at-least-once delivery. Signed webhook delivery is
+	// configured through WEBHOOK_SECRET plus WEBHOOK_ENDPOINTS entries of the
+	// form prefix=url comma-separated (empty prefix is the catch-all);
+	// without them the structured-log publisher keeps events flowing.
+	var publisher events.Publisher = events.LogPublisher{}
+	if secret, endpoints := os.Getenv("WEBHOOK_SECRET"), os.Getenv("WEBHOOK_ENDPOINTS"); secret != "" && endpoints != "" {
+		mapping := map[string]string{}
+		for _, entry := range strings.Split(endpoints, ",") {
+			prefix, url, _ := strings.Cut(entry, "=")
+			mapping[strings.TrimSpace(prefix)] = strings.TrimSpace(url)
+		}
+		publisher = events.NewWebhookPublisher(secret, mapping)
+	}
+	outboxDispatcher := events.NewDispatcher(outbox, publisher)
 	dispatcherCtx, stopDispatcher := context.WithCancel(context.Background())
 	defer stopDispatcher()
 	go outboxDispatcher.Run(dispatcherCtx)

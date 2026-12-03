@@ -9,6 +9,7 @@ import (
 )
 
 func (s *Server) settlementsRoute(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/treasury/platform-position", s.getPlatformPosition)
 	mux.Handle("POST /api/v1/settlements/generate", platformhttp.RequireIdempotencyKey(http.HandlerFunc(s.generateSettlement)))
 	mux.HandleFunc("GET /api/v1/settlements/{id}", s.getSettlement)
 	mux.Handle("POST /api/v1/settlements/{id}/refresh", platformhttp.RequireIdempotencyKey(http.HandlerFunc(s.refreshSettlement)))
@@ -71,4 +72,19 @@ func (s *Server) getMerchantPosition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, position)
+}
+
+// getPlatformPosition projects platform-wide treasury exposure per asset:
+// merchant payables, reserve held, in-flight payout and treasury obligations.
+func (s *Server) getPlatformPosition(w http.ResponseWriter, r *http.Request) {
+	if s.settlements == nil {
+		platformhttp.WriteError(w, http.StatusNotImplemented, "settlement is not configured", nil)
+		return
+	}
+	positions, err := s.settlements.PlatformPosition(r.Context())
+	if err != nil {
+		platformerrors.WriteHTTP(w, r, err)
+		return
+	}
+	platformhttp.WriteJSON(w, http.StatusOK, positions)
 }
