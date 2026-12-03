@@ -11,4 +11,5 @@ func init() {
 	platformerrors.Register(ErrInvalidPayout, platformerrors.KindInvalid, "invalid_payout")
 	platformerrors.Register(ErrInvalidTransition, platformerrors.KindConflict, "invalid_transition")
 	platformerrors.Register(ErrNotFound, platformerrors.KindNotFound, "not_found")
+	platformerrors.Register(ErrScreeningFailed, platformerrors.KindInvalid, "screening_failed")
 }
