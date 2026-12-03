@@ -15,7 +15,7 @@ func TestRateLimiterThrottlesAfterCapacity(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	codes := []int{}
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, httptest.NewRequest("POST", "/api/v1/x", nil))
 		codes = append(codes, recorder.Code)

@@ -2,6 +2,7 @@ package iso8583
 
 import (
 	"fmt"
+	"maps"
 	"os"
 
 	"go.yaml.in/yaml/v3"
@@ -28,7 +29,7 @@ type EndpointBinding struct {
 	// KeyExchangePlaceholder documents where HSM key-exchange integration
 	// attaches. Real key ceremony material never enters this repository;
 	// the slot exists so certification wiring is explicit.
-	KeyExchange KeyExchangeConfig `yaml:"key_exchange" json:"key_exchange,omitempty"`
+	KeyExchange KeyExchangeConfig `yaml:"key_exchange" json:"key_exchange"`
 }
 
 type KeyExchangeConfig struct {
@@ -70,9 +71,7 @@ func (b EndpointBinding) ApplyOverrides(base Profile) Profile {
 		return base
 	}
 	merged := Profile{Name: base.Name + "+" + b.Name, Fields: map[int]FieldSpec{}}
-	for field, spec := range base.Fields {
-		merged.Fields[field] = spec
-	}
+	maps.Copy(merged.Fields, base.Fields)
 	for field, override := range b.FieldOverrides {
 		parsed, err := override.parse()
 		if err == nil {
