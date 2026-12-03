@@ -14,6 +14,7 @@ import (
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
+	"full_card/internal/events"
 	"full_card/internal/fx"
 	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
@@ -188,6 +189,13 @@ func main() {
 		Fx:             sandboxFxService(db, ledgerService),
 		Treasury:       sandboxTreasuryService(db, ledgerService),
 	})
+
+	// Outbox dispatcher: at-least-once domain event delivery with the
+	// structured-log publisher until webhook endpoints are configured.
+	outboxDispatcher := events.NewDispatcher(events.NewSQLOutbox(db.DB()), events.LogPublisher{})
+	dispatcherCtx, stopDispatcher := context.WithCancel(context.Background())
+	defer stopDispatcher()
+	go outboxDispatcher.Run(dispatcherCtx)
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)
