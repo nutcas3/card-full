@@ -56,6 +56,14 @@ func (s *Simulator) Handle(ctx context.Context, request *Message) (*Message, err
 	if strings.Contains(pan, "DECLINE") {
 		response.Set(39, "05")
 	}
+	// networks assign the retrieval reference number when the acquirer did
+	// not supply one; authorization id response is assigned on approval.
+	if response.Get(37) == "" {
+		response.Set(37, "SIM"+request.Get(11)+"000")
+	}
+	if response.Get(39) == "00" && response.Get(38) == "" {
+		response.Set(38, "A"+request.Get(11)[:5])
+	}
 	return response, nil
 }
 
