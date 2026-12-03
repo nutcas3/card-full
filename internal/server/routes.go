@@ -28,7 +28,7 @@ func (s *Server) Routes() http.Handler {
 	s.stablecoinRoute(mux)
 
 	return platformhttp.Chain(
-		s.corsMiddleware(s.auditMutations(s.authorize(mux))),
+		s.rateLimitMiddleware(s.corsMiddleware(s.auditMutations(s.authorize(mux)))),
 		platformhttp.RequestID,
 		platformhttp.SecurityHeaders,
 	)
@@ -84,4 +84,11 @@ func (s *Server) readinessHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, health)
+}
+
+func (s *Server) rateLimitMiddleware(next http.Handler) http.Handler {
+	if s.rateLimiter == nil {
+		return next
+	}
+	return s.rateLimiter.Middleware(next)
 }

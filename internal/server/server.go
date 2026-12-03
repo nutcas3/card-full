@@ -18,6 +18,7 @@ import (
 	"full_card/internal/invoicing"
 	"full_card/internal/issuing"
 	"full_card/internal/payouts"
+	"full_card/internal/platformhttp"
 	"full_card/internal/reconciliation"
 	"full_card/internal/settlement"
 	"full_card/internal/stablecoin"
@@ -115,6 +116,7 @@ type Server struct {
 	port int
 	cfg  config.Config
 
+	rateLimiter   *platformhttp.RateLimiter
 	authenticator authn.Authenticator
 	audit         AuditStore
 
@@ -145,6 +147,7 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 	newServer := &Server{
 		port:           cfg.Port,
 		cfg:            cfg,
+		rateLimiter:    platformhttp.NewRateLimiter(100, time.Second),
 		authenticator:  deps.Authenticator,
 		audit:          deps.Audit,
 		taxEngine:      deps.TaxEngine,
