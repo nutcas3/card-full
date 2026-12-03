@@ -30,7 +30,7 @@ func NewSQLService(db *bun.DB) *SQLService {
 
 func (s *SQLService) runSerializable(ctx context.Context, fn func(context.Context, bun.Tx) error) error {
 	var err error
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := range 3 {
 		if attempt > 0 {
 			timer := time.NewTimer(time.Duration(attempt) * 10 * time.Millisecond)
 			select {

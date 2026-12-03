@@ -142,8 +142,8 @@ func contextConditionValue(input Context, key string) (any, bool) {
 	case "acquirer_resident":
 		return input.AcquirerResident, true
 	default:
-		if strings.HasPrefix(key, "metadata.") {
-			value, ok := input.Metadata[strings.TrimPrefix(key, "metadata.")]
+		if after, ok := strings.CutPrefix(key, "metadata."); ok {
+			value, ok := input.Metadata[after]
 			return value, ok
 		}
 		return nil, false

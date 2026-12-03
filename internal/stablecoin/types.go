@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -45,10 +46,8 @@ var validTransitions = map[Status][]Status{
 }
 
 func ValidateTransition(from, to Status) error {
-	for _, candidate := range validTransitions[from] {
-		if candidate == to {
-			return nil
-		}
+	if slices.Contains(validTransitions[from], to) {
+		return nil
 	}
 	return fmt.Errorf("%w: cannot move transfer from %s to %s", ErrInvalidTransition, from, to)
 }

@@ -159,8 +159,8 @@ func validateCondition(key string, value any) error {
 			return fmt.Errorf("%w: condition %s must be a boolean", ErrInvalidRule, key)
 		}
 	default:
-		if strings.HasPrefix(key, "metadata.") {
-			if strings.TrimSpace(strings.TrimPrefix(key, "metadata.")) == "" {
+		if after, ok := strings.CutPrefix(key, "metadata."); ok {
+			if strings.TrimSpace(after) == "" {
 				return fmt.Errorf("%w: metadata condition key is empty", ErrInvalidRule)
 			}
 			switch value.(type) {

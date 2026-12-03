@@ -115,7 +115,7 @@ func TestOutboundTransferConfirmsAfterFinalityThreshold(t *testing.T) {
 		t.Fatal("expected chain transaction hash after first poll")
 	}
 	// polls until finality
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		refreshed, err = f.service.Refresh(context.Background(), transfer.ID)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)

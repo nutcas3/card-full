@@ -208,8 +208,7 @@ func TestReversalServiceRetriesUntilAcknowledged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() { _ = server.Serve(ctx, listener) }()
 	client := iso8583.NewClient(profile, listener.Addr().String(), time.Second)
 	defer client.Close()

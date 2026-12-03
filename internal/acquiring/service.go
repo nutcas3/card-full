@@ -410,7 +410,7 @@ func (s *Service) Transaction(ctx context.Context, id string) (Transaction, erro
 
 func (s *Service) runSerializableTx(ctx context.Context, fn func(ctx context.Context, conn bun.Tx) error) error {
 	var err error
-	for attempts := 0; attempts < 5; attempts++ {
+	for range 5 {
 		err = s.db.RunInTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, fn)
 		if err == nil || !isSerializationFailure(err) {
 			return err

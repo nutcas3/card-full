@@ -46,7 +46,7 @@ type Asset struct {
 	Chain        string    `json:"chain,omitempty"`
 	Network      string    `json:"network,omitempty"`
 	TokenAddress string    `json:"token_address,omitempty"`
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type Account struct {
@@ -58,8 +58,8 @@ type Account struct {
 	AssetCode     string         `json:"asset_code"`
 	Status        AccountStatus  `json:"status"`
 	Metadata      map[string]any `json:"metadata,omitempty"`
-	CreatedAt     time.Time      `json:"created_at,omitempty"`
-	UpdatedAt     time.Time      `json:"updated_at,omitempty"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 }
 
 type JournalStatus string
@@ -85,12 +85,12 @@ type JournalEntry struct {
 	ReferenceID            string         `json:"reference_id,omitempty"`
 	Status                 JournalStatus  `json:"status"`
 	OccurredAt             time.Time      `json:"occurred_at"`
-	PostedAt               time.Time      `json:"posted_at,omitempty"`
+	PostedAt               time.Time      `json:"posted_at"`
 	ReversesJournalEntryID string         `json:"reverses_journal_entry_id,omitempty"`
 	ReversalReason         string         `json:"reversal_reason,omitempty"`
 	RequestHash            string         `json:"request_hash,omitempty"`
 	Metadata               map[string]any `json:"metadata,omitempty"`
-	CreatedAt              time.Time      `json:"created_at,omitempty"`
+	CreatedAt              time.Time      `json:"created_at"`
 }
 
 type Posting struct {
@@ -101,7 +101,7 @@ type Posting struct {
 	Amount         decimal.Decimal  `json:"amount"`
 	Direction      PostingDirection `json:"direction"`
 	Sequence       int32            `json:"sequence"`
-	CreatedAt      time.Time        `json:"created_at,omitempty"`
+	CreatedAt      time.Time        `json:"created_at"`
 }
 
 type HoldStatus string
@@ -128,8 +128,8 @@ type Hold struct {
 	ReleaseJournalEntryID  string          `json:"release_journal_entry_id,omitempty"`
 	RequestHash            string          `json:"request_hash,omitempty"`
 	Metadata               map[string]any  `json:"metadata,omitempty"`
-	CreatedAt              time.Time       `json:"created_at,omitempty"`
-	UpdatedAt              time.Time       `json:"updated_at,omitempty"`
+	CreatedAt              time.Time       `json:"created_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
 	ReleasedAt             *time.Time      `json:"released_at,omitempty"`
 }
 

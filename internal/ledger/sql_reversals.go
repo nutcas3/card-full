@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/uptrace/bun"
@@ -60,9 +61,7 @@ func (s *SQLService) reverseJournalTx(ctx context.Context, tx bun.Tx, request Re
 	}
 
 	metadata := make(map[string]any, len(original.Metadata)+1)
-	for key, value := range original.Metadata {
-		metadata[key] = value
-	}
+	maps.Copy(metadata, original.Metadata)
 	metadata["reversed_journal_type"] = original.Type
 
 	reversal := JournalEntry{

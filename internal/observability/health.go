@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"time"
 )
@@ -31,9 +32,7 @@ func (c *Checker) Add(name string, check CheckFunc) {
 func (c *Checker) Check(ctx context.Context) Status {
 	c.mu.RLock()
 	checks := make(map[string]CheckFunc, len(c.checks))
-	for name, check := range c.checks {
-		checks[name] = check
-	}
+	maps.Copy(checks, c.checks)
 	c.mu.RUnlock()
 
 	result := Status{Status: "healthy", Checks: make(map[string]string, len(checks))}

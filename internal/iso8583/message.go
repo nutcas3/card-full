@@ -2,6 +2,7 @@ package iso8583
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,9 +30,7 @@ func (m *Message) Get(field int) string {
 
 func (m *Message) Copy() *Message {
 	clone := NewMessage(m.MTI)
-	for field, value := range m.Fields {
-		clone.Fields[field] = value
-	}
+	maps.Copy(clone.Fields, m.Fields)
 	return clone
 }
 

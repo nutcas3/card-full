@@ -113,16 +113,14 @@ func TestSQLServiceConcurrentDuplicateJournalPostsAreIdempotent(t *testing.T) {
 	errs := make(chan error, workers)
 	var wg sync.WaitGroup
 	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			posted, err := service.PostJournal(context.Background(), entry, postings)
 			if err != nil {
 				errs <- err
 				return
 			}
 			ids <- posted.ID
-		}()
+		})
 	}
 	wg.Wait()
 	close(ids)

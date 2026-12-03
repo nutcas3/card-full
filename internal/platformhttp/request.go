@@ -24,8 +24,7 @@ func (e *RequestError) Error() string {
 }
 
 func WriteRequestError(w http.ResponseWriter, err error) {
-	var requestErr *RequestError
-	if errors.As(err, &requestErr) {
+	if requestErr, ok := errors.AsType[*RequestError](err); ok {
 		WriteErrorCode(w, requestErr.Status, requestErr.Code, requestErr.Message, requestErr.Details)
 		return
 	}
@@ -63,8 +62,7 @@ func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, destination any, ma
 		if errors.Is(err, io.EOF) {
 			return &RequestError{Status: http.StatusBadRequest, Code: "missing_body", Message: "request body is required"}
 		}
-		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return &RequestError{Status: http.StatusRequestEntityTooLarge, Code: "payload_too_large", Message: "request body exceeds size limit"}
 		}
 		return &RequestError{Status: http.StatusBadRequest, Code: "invalid_json", Message: "request body is not valid JSON", Details: err.Error()}

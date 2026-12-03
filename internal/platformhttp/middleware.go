@@ -3,6 +3,7 @@ package platformhttp
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,8 +16,8 @@ type requestIDContextKey struct{}
 type Middleware func(http.Handler) http.Handler
 
 func Chain(handler http.Handler, middleware ...Middleware) http.Handler {
-	for i := len(middleware) - 1; i >= 0; i-- {
-		handler = middleware[i](handler)
+	for _, m := range slices.Backward(middleware) {
+		handler = m(handler)
 	}
 	return handler
 }

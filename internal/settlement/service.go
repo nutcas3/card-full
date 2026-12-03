@@ -60,7 +60,7 @@ type GenerateRequest struct {
 	IdempotencyKey       string          `json:"idempotency_key"`
 	MerchantID           string          `json:"merchant_id"`
 	CutoffAt             time.Time       `json:"cutoff_at"`
-	ReserveReleaseAmount decimal.Decimal `json:"reserve_release_amount,omitempty"`
+	ReserveReleaseAmount decimal.Decimal `json:"reserve_release_amount"`
 	Rail                 string          `json:"rail"`
 	Destination          map[string]any  `json:"destination"`
 }

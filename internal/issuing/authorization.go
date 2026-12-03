@@ -29,7 +29,7 @@ const (
 type VelocityLimit struct {
 	WindowSeconds int64           `json:"window_seconds"`
 	MaxCount      int32           `json:"max_count,omitempty"`
-	MaxAmount     decimal.Decimal `json:"max_amount,omitempty"`
+	MaxAmount     decimal.Decimal `json:"max_amount"`
 }
 
 type Authorization struct {

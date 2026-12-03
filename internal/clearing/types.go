@@ -18,8 +18,8 @@ type Record struct {
 	TerminalID        string          `json:"terminal_id"`
 	Amount            decimal.Decimal `json:"amount"`
 	Currency          string          `json:"currency"`
-	InterchangeAmount decimal.Decimal `json:"interchange_amount,omitempty"`
-	SchemeFeeAmount   decimal.Decimal `json:"scheme_fee_amount,omitempty"`
+	InterchangeAmount decimal.Decimal `json:"interchange_amount"`
+	SchemeFeeAmount   decimal.Decimal `json:"scheme_fee_amount"`
 	PresentedAt       time.Time       `json:"presented_at"`
 }
 

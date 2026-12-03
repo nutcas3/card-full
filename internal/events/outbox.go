@@ -39,8 +39,8 @@ type Event struct {
 	Status        OutboxStatus   `json:"status,omitempty"`
 	Attempts      int            `json:"attempts,omitempty"`
 	LastError     string         `json:"last_error,omitempty"`
-	CreatedAt     time.Time      `json:"created_at,omitempty"`
-	UpdatedAt     time.Time      `json:"updated_at,omitempty"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 	PublishedAt   *time.Time     `json:"published_at,omitempty"`
 }
 

@@ -56,7 +56,7 @@ type Break struct {
 	Classification         string          `json:"classification"`
 	InternalReference      string          `json:"internal_reference,omitempty"`
 	ExternalReference      string          `json:"external_reference,omitempty"`
-	Amount                 decimal.Decimal `json:"amount,omitempty"`
+	Amount                 decimal.Decimal `json:"amount"`
 	AssetCode              string          `json:"asset_code,omitempty"`
 	Detail                 string          `json:"detail,omitempty"`
 	Status                 string          `json:"status"`

@@ -24,7 +24,7 @@ type acquiringAuthorizationRequest struct {
 	Amount       decimal.Decimal `json:"amount"`
 	Currency     string          `json:"currency"`
 	CardTokenRef string          `json:"card_token_ref"`
-	OccurredAt   time.Time       `json:"occurred_at,omitempty"`
+	OccurredAt   time.Time       `json:"occurred_at"`
 }
 
 func (s *Server) createAcquiringAuthorization(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +54,7 @@ func (s *Server) createAcquiringAuthorization(w http.ResponseWriter, r *http.Req
 
 type acquiringCaptureRequest struct {
 	Amount     decimal.Decimal `json:"amount"`
-	OccurredAt time.Time       `json:"occurred_at,omitempty"`
+	OccurredAt time.Time       `json:"occurred_at"`
 }
 
 func (s *Server) captureAcquiringAuthorization(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +97,7 @@ type acquiringRefundRequest struct {
 	TransactionID string          `json:"transaction_id"`
 	Amount        decimal.Decimal `json:"amount"`
 	Reason        string          `json:"reason,omitempty"`
-	OccurredAt    time.Time       `json:"occurred_at,omitempty"`
+	OccurredAt    time.Time       `json:"occurred_at"`
 }
 
 func (s *Server) createAcquiringRefund(w http.ResponseWriter, r *http.Request) {
