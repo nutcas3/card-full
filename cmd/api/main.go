@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"full_card/internal/acquiring"
+	"full_card/internal/authn"
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
@@ -162,7 +163,16 @@ func main() {
 		}, nil
 	}), payoutService)
 
+	// Authentication is enforced by default; AUTH_DISABLED=true is an
+	// explicit development escape hatch, never acceptable in production.
+	var authenticator authn.Authenticator
+	if os.Getenv("AUTH_DISABLED") != "true" {
+		authenticator = authn.NewAPIKeyAuthenticator(db.DB())
+	}
+
 	apiServer := server.NewServer(cfg, server.Dependencies{
+		Authenticator:  authenticator,
+		Audit:          server.NewSQLAuditStore(db.DB()),
 		Database:       db,
 		TaxEngine:      taxEngine,
 		TaxStore:       taxStore,

@@ -28,7 +28,7 @@ func (s *Server) Routes() http.Handler {
 	s.stablecoinRoute(mux)
 
 	return platformhttp.Chain(
-		s.corsMiddleware(mux),
+		s.corsMiddleware(s.auditMutations(s.authorize(mux))),
 		platformhttp.RequestID,
 		platformhttp.SecurityHeaders,
 	)

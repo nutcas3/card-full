@@ -10,6 +10,7 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 
 	"full_card/internal/acquiring"
+	"full_card/internal/authn"
 	"full_card/internal/cardholder"
 	"full_card/internal/config"
 	"full_card/internal/database"
@@ -92,6 +93,8 @@ type acquiringService interface {
 }
 
 type Dependencies struct {
+	Authenticator  authn.Authenticator
+	Audit          AuditStore
 	Database       database.Service
 	TaxEngine      tax.Engine
 	TaxStore       tax.LiabilityReader
@@ -111,6 +114,9 @@ type Dependencies struct {
 type Server struct {
 	port int
 	cfg  config.Config
+
+	authenticator authn.Authenticator
+	audit         AuditStore
 
 	taxEngine      tax.Engine
 	taxStore       tax.LiabilityReader
@@ -139,6 +145,8 @@ func NewServer(cfg config.Config, deps Dependencies) *http.Server {
 	newServer := &Server{
 		port:           cfg.Port,
 		cfg:            cfg,
+		authenticator:  deps.Authenticator,
+		audit:          deps.Audit,
 		taxEngine:      deps.TaxEngine,
 		taxStore:       deps.TaxStore,
 		parties:        deps.Parties,
