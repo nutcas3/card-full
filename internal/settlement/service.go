@@ -18,6 +18,7 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
 
+	"full_card/internal/events"
 	"full_card/internal/ledger"
 	"full_card/internal/payouts"
 )
@@ -98,6 +99,12 @@ type Service struct {
 	ledger    ledger.Service
 	merchants MerchantAccounts
 	payouts   PayoutCreator
+	events    *events.Emitter
+}
+
+// WithEvents wires domain-event emission for batch lifecycle events.
+func (s *Service) WithEvents(emitter *events.Emitter) {
+	s.events = emitter
 }
 
 func NewService(db *bun.DB, ledgerService ledger.Service, merchants MerchantAccounts, payoutService PayoutCreator) *Service {
@@ -280,6 +287,10 @@ func (s *Service) Refresh(ctx context.Context, batchID string) (Batch, error) {
 		return Batch{}, err
 	}
 	batch.Status = status
+	s.events.Emit(ctx, "settlement.batch."+strings.ToLower(string(status)), "settlement_batch", batch.ID, map[string]any{
+		"merchant_id": batch.MerchantID, "payout_id": batch.PayoutID, "payout_amount": batch.PayoutAmount.String(),
+		"asset_code": batch.AssetCode, "status": string(status),
+	})
 	return batch, nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
 
+	"full_card/internal/events"
 	"full_card/internal/ledger"
 )
 
@@ -38,6 +39,12 @@ type Service struct {
 	screener     Screener
 	rails        map[string]Rail
 	railAccounts map[string]string
+	events       *events.Emitter
+}
+
+// WithEvents wires domain-event emission for payout state transitions.
+func (s *Service) WithEvents(emitter *events.Emitter) {
+	s.events = emitter
 }
 
 func NewService(db *bun.DB, ledgerService ledger.Service, screener Screener, rails map[string]Rail, railAccounts map[string]string) *Service {
@@ -223,6 +230,10 @@ func (s *Service) transition(ctx context.Context, payoutID string, to Status) (P
 		return Payout{}, fmt.Errorf("transition payout %s to %s: %w", payoutID, to, err)
 	}
 	payout.Status = to
+	s.events.Emit(ctx, "payout."+strings.ToLower(string(to)), "payout", payoutID, map[string]any{
+		"merchant_id": payout.MerchantID, "rail": payout.Rail, "amount": payout.Amount.String(),
+		"asset_code": payout.AssetCode, "status": string(to),
+	})
 	return payout, nil
 }
 

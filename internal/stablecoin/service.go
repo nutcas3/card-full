@@ -13,6 +13,7 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
 
+	"full_card/internal/events"
 	"full_card/internal/ledger"
 )
 
@@ -22,6 +23,12 @@ type Service struct {
 	provider              StablecoinProvider
 	accounts              map[string]string
 	requiredConfirmations int
+	events                *events.Emitter
+}
+
+// WithEvents wires domain-event emission for transfer state transitions.
+func (s *Service) WithEvents(emitter *events.Emitter) {
+	s.events = emitter
 }
 
 // NewService wires the treasury transfer orchestrator. accounts maps asset
@@ -271,6 +278,10 @@ func (s *Service) transition(ctx context.Context, transferID string, to Status) 
 		return Transfer{}, fmt.Errorf("transition transfer %s to %s: %w", transferID, to, err)
 	}
 	transfer.Status = to
+	s.events.Emit(ctx, "treasury.transfer."+strings.ToLower(string(to)), "treasury_transfer", transferID, map[string]any{
+		"direction": string(transfer.Direction), "asset_code": transfer.AssetCode, "amount": transfer.Amount.String(),
+		"chain": transfer.Chain, "status": string(to),
+	})
 	return transfer, nil
 }
 

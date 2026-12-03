@@ -12,6 +12,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"full_card/internal/events"
 	"full_card/internal/ledger"
 	"full_card/internal/platformerrors"
 	"full_card/internal/tax"
@@ -50,6 +51,12 @@ type Service struct {
 	taxStore   *tax.SQLStore
 	accounts   AcquirerAccounts
 	fx         *FXConfig
+	events     *events.Emitter
+}
+
+// WithEvents wires domain-event emission for capture lifecycle events.
+func (s *Service) WithEvents(emitter *events.Emitter) {
+	s.events = emitter
 }
 
 func NewService(db *bun.DB, merchants *SQLStore, ledgerService ledger.Service, authorizer Authorizer, taxEngine tax.Engine, taxStore *tax.SQLStore, accounts AcquirerAccounts) *Service {
@@ -212,6 +219,10 @@ func (s *Service) Capture(ctx context.Context, request CaptureRequest) (Transact
 		}
 		return Transaction{}, err
 	}
+	s.events.Emit(ctx, "acquiring.transaction.captured", "acquiring_transaction", txn.ID, map[string]any{
+		"merchant_id": txn.MerchantID, "amount": request.Amount.String(), "asset_code": txn.AssetCode,
+		"journal_entry_id": journalID,
+	})
 	return transactionByID(ctx, s.db, txn.ID)
 }
 
