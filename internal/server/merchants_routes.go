@@ -1,10 +1,10 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"full_card/internal/acquiring"
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 )
 
@@ -27,7 +27,7 @@ func (s *Server) createMerchant(w http.ResponseWriter, r *http.Request) {
 	}
 	merchant, err := s.merchants.CreateMerchant(r.Context(), input)
 	if err != nil {
-		writeMerchantError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, merchant)
@@ -48,7 +48,7 @@ func (s *Server) transitionMerchant(w http.ResponseWriter, r *http.Request, stat
 	}
 	merchant, err := s.merchants.UpdateMerchantStatus(r.Context(), r.PathValue("id"), status)
 	if err != nil {
-		writeMerchantError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, merchant)
@@ -66,21 +66,8 @@ func (s *Server) createFeeSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	schedule, err := s.merchants.CreateFeeSchedule(r.Context(), r.PathValue("id"), input)
 	if err != nil {
-		writeMerchantError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, schedule)
-}
-
-func writeMerchantError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, acquiring.ErrInvalidMerchant), errors.Is(err, acquiring.ErrInvalidFeeSchedule):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid merchant request", err.Error())
-	case errors.Is(err, acquiring.ErrMerchantNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "merchant not found", nil)
-	case errors.Is(err, acquiring.ErrMerchantConflict):
-		platformhttp.WriteError(w, http.StatusConflict, "merchant conflict", err.Error())
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "internal error", nil)
-	}
 }

@@ -1,9 +1,9 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 	"full_card/internal/settlement"
 )
@@ -28,7 +28,7 @@ func (s *Server) generateSettlement(w http.ResponseWriter, r *http.Request) {
 	input.IdempotencyKey = platformhttp.IdempotencyKeyFromContext(r.Context())
 	batch, err := s.settlements.Generate(r.Context(), input)
 	if err != nil {
-		writeSettlementError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, batch)
@@ -41,7 +41,7 @@ func (s *Server) getSettlement(w http.ResponseWriter, r *http.Request) {
 	}
 	batch, err := s.settlements.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeSettlementError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, batch)
@@ -54,7 +54,7 @@ func (s *Server) refreshSettlement(w http.ResponseWriter, r *http.Request) {
 	}
 	batch, err := s.settlements.Refresh(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeSettlementError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, batch)
@@ -67,21 +67,8 @@ func (s *Server) getMerchantPosition(w http.ResponseWriter, r *http.Request) {
 	}
 	position, err := s.settlements.Position(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeSettlementError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, position)
-}
-
-func writeSettlementError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, settlement.ErrInvalidRequest):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid settlement request", err.Error())
-	case errors.Is(err, settlement.ErrNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "settlement not found", nil)
-	case errors.Is(err, settlement.ErrIdempotencyConflict):
-		platformhttp.WriteError(w, http.StatusConflict, "idempotency key conflict", err.Error())
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "internal error", nil)
-	}
 }

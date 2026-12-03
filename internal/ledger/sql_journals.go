@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"full_card/internal/platformerrors"
 	"sort"
 	"strings"
 
@@ -44,7 +45,7 @@ func (s *SQLService) PostJournal(ctx context.Context, entry JournalEntry, postin
 func (s *SQLService) postJournalTx(ctx context.Context, tx bun.Tx, entry JournalEntry, postings []Posting, requestHash string) (JournalEntry, error) {
 	metadata, err := marshalMetadata(entry.Metadata)
 	if err != nil {
-		return JournalEntry{}, fmt.Errorf("marshal journal metadata: %w", err)
+		return JournalEntry{}, platformerrors.E("ledger.post_journal.marshal_metadata", err)
 	}
 
 	row := tx.QueryRowContext(ctx, `
@@ -79,7 +80,7 @@ func (s *SQLService) postJournalTx(ctx context.Context, tx bun.Tx, entry Journal
 		return existing, nil
 	}
 	if err != nil {
-		return JournalEntry{}, fmt.Errorf("insert journal entry: %w", err)
+		return JournalEntry{}, platformerrors.E("ledger.post_journal.insert_entry", err)
 	}
 
 	accounts, assets, err := s.lockAndValidatePostingAccounts(ctx, tx, postings)
@@ -106,7 +107,7 @@ func (s *SQLService) postJournalTx(ctx context.Context, tx bun.Tx, entry Journal
 			string(posting.Direction),
 			posting.Sequence,
 		); err != nil {
-			return JournalEntry{}, fmt.Errorf("insert posting sequence %d: %w", posting.Sequence, err)
+			return JournalEntry{}, platformerrors.E("ledger.post_journal.insert_posting", err)
 		}
 	}
 	return posted, nil

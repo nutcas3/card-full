@@ -1,10 +1,10 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"full_card/internal/fx"
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 )
 
@@ -26,7 +26,7 @@ func (s *Server) createFxQuote(w http.ResponseWriter, r *http.Request) {
 	input.IdempotencyKey = platformhttp.IdempotencyKeyFromContext(r.Context())
 	quote, err := s.fx.CreateQuote(r.Context(), input)
 	if err != nil {
-		writeFxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, quote)
@@ -45,23 +45,8 @@ func (s *Server) createFxConversion(w http.ResponseWriter, r *http.Request) {
 	input.IdempotencyKey = platformhttp.IdempotencyKeyFromContext(r.Context())
 	conversion, err := s.fx.Convert(r.Context(), input)
 	if err != nil {
-		writeFxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, conversion)
-}
-
-func writeFxError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, fx.ErrInvalidQuote), errors.Is(err, fx.ErrInvalidConversion):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid fx request", err.Error())
-	case errors.Is(err, fx.ErrQuoteExpired):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "fx quote expired", err.Error())
-	case errors.Is(err, fx.ErrNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "fx resource not found", nil)
-	case errors.Is(err, fx.ErrIdempotencyConflict):
-		platformhttp.WriteError(w, http.StatusConflict, "idempotency key conflict", err.Error())
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "internal error", nil)
-	}
 }

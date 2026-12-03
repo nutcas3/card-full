@@ -13,6 +13,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"full_card/internal/ledger"
+	"full_card/internal/platformerrors"
 	"full_card/internal/tax"
 )
 
@@ -98,7 +99,7 @@ func (s *Service) Authorize(ctx context.Context, request AuthorizeRequest) (Tran
 	}
 	outcome, err := s.authorizer.Authorize(ctx, request)
 	if err != nil {
-		return Transaction{}, fmt.Errorf("route authorization upstream: %w", err)
+		return Transaction{}, platformerrors.E("acquiring.authorize.route_upstream", err)
 	}
 	status := TransactionStatusAuthorized
 	if !outcome.Approved {
@@ -126,7 +127,7 @@ func (s *Service) Authorize(ctx context.Context, request AuthorizeRequest) (Tran
 			}
 			return Transaction{}, fmt.Errorf("%w: authorization key %s reused with a different payload", ErrIdempotencyConflict, request.IdempotencyKey)
 		}
-		return Transaction{}, fmt.Errorf("persist authorization: %w", err)
+		return Transaction{}, platformerrors.E("acquiring.authorize.persist", err)
 	}
 	return txn, nil
 }
@@ -164,7 +165,7 @@ func (s *Service) Capture(ctx context.Context, request CaptureRequest) (Transact
 	}
 	asset, err := s.ledger.GetAsset(ctx, txn.AssetCode)
 	if err != nil {
-		return Transaction{}, fmt.Errorf("resolve transaction asset: %w", err)
+		return Transaction{}, platformerrors.E("acquiring.capture.resolve_asset", err)
 	}
 	waterfall, err := CalculateWaterfall(request.Amount, schedule, merchant.ReserveRate, asset.Scale)
 	if err != nil {
@@ -242,7 +243,7 @@ func (s *Service) postCaptureJournal(ctx context.Context, merchant Merchant, txn
 		},
 	}, postings)
 	if err != nil {
-		return "", fmt.Errorf("post capture journal: %w", err)
+		return "", platformerrors.E("acquiring.capture.post_journal", err)
 	}
 	return journal.ID, nil
 }
@@ -275,11 +276,11 @@ func (s *Service) recognizeFeeTaxes(ctx context.Context, merchant Merchant, txn 
 	}
 	calculation, err := s.taxEngine.Calculate(ctx, input)
 	if err != nil {
-		return "", fmt.Errorf("evaluate acquiring fee taxes: %w", err)
+		return "", platformerrors.E("acquiring.capture.evaluate_taxes", err)
 	}
 	stored, err := s.taxStore.SaveCalculation(ctx, "acq-capture-tax:"+request.IdempotencyKey, input, calculation)
 	if err != nil {
-		return "", fmt.Errorf("store acquiring tax calculation: %w", err)
+		return "", platformerrors.E("acquiring.capture.store_tax", err)
 	}
 	collected := tax.CollectedTotal(calculation)
 	if !collected.IsPositive() {
@@ -299,7 +300,7 @@ func (s *Service) recognizeFeeTaxes(ctx context.Context, merchant Merchant, txn 
 		OccurredAt:     occurredOrNow(request.OccurredAt),
 		Metadata:       map[string]any{"tax_calculation_id": stored.ID},
 	}, postings); err != nil {
-		return "", fmt.Errorf("post capture tax accrual: %w", err)
+		return "", platformerrors.E("acquiring.capture.tax_accrual", err)
 	}
 	return stored.ID, nil
 }
@@ -367,7 +368,7 @@ func (s *Service) Refund(ctx context.Context, request RefundRequest) (Transactio
 		OccurredAt:     occurredOrNow(request.OccurredAt),
 	}, refundPostings)
 	if err != nil {
-		return Transaction{}, fmt.Errorf("post refund journal: %w", err)
+		return Transaction{}, platformerrors.E("acquiring.refund.post_journal", err)
 	}
 	err = s.runSerializableTx(ctx, func(ctx context.Context, conn bun.Tx) error {
 		locked, err := lockTransaction(ctx, conn, txn.ID)

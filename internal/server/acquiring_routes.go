@@ -1,13 +1,13 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/shopspring/decimal"
 
 	"full_card/internal/acquiring"
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 )
 
@@ -46,7 +46,7 @@ func (s *Server) createAcquiringAuthorization(w http.ResponseWriter, r *http.Req
 		OccurredAt:     input.OccurredAt,
 	})
 	if err != nil {
-		writeAcquiringError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, txn)
@@ -74,7 +74,7 @@ func (s *Server) captureAcquiringAuthorization(w http.ResponseWriter, r *http.Re
 		OccurredAt:     input.OccurredAt,
 	})
 	if err != nil {
-		writeAcquiringError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, txn)
@@ -87,7 +87,7 @@ func (s *Server) reverseAcquiringAuthorization(w http.ResponseWriter, r *http.Re
 	}
 	txn, err := s.acquiring.Reverse(r.Context(), platformhttp.IdempotencyKeyFromContext(r.Context()), r.PathValue("id"))
 	if err != nil {
-		writeAcquiringError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, txn)
@@ -118,7 +118,7 @@ func (s *Server) createAcquiringRefund(w http.ResponseWriter, r *http.Request) {
 		OccurredAt:     input.OccurredAt,
 	})
 	if err != nil {
-		writeAcquiringError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, txn)
@@ -131,25 +131,8 @@ func (s *Server) getAcquiringTransaction(w http.ResponseWriter, r *http.Request)
 	}
 	txn, err := s.acquiring.Transaction(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeAcquiringError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, txn)
-}
-
-func writeAcquiringError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, acquiring.ErrInvalidRequest), errors.Is(err, acquiring.ErrMerchantInactive):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid acquiring request", err.Error())
-	case errors.Is(err, acquiring.ErrIdempotencyConflict):
-		platformhttp.WriteError(w, http.StatusConflict, "idempotency key conflict", err.Error())
-	case errors.Is(err, acquiring.ErrTransactionNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "transaction not found", nil)
-	case errors.Is(err, acquiring.ErrMerchantNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "merchant not found", nil)
-	case errors.Is(err, acquiring.ErrInvalidCapture), errors.Is(err, acquiring.ErrInvalidReversal), errors.Is(err, acquiring.ErrInvalidRefund):
-		platformhttp.WriteError(w, http.StatusConflict, "invalid transaction state", err.Error())
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "internal error", nil)
-	}
 }

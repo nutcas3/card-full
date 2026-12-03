@@ -1,10 +1,10 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 	"full_card/internal/tax"
 )
@@ -37,7 +37,7 @@ func (s *Server) previewTaxCalculation(w http.ResponseWriter, r *http.Request) {
 	}
 	calculation, err := s.taxEngine.Calculate(r.Context(), input)
 	if err != nil {
-		writeTaxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, calculation)
@@ -55,7 +55,7 @@ func (s *Server) listTaxPackages(w http.ResponseWriter, r *http.Request) {
 	}
 	packages, err := s.taxEngine.ActivePackages(r.Context(), at)
 	if err != nil {
-		writeTaxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, taxPackagesResponse{Items: packages})
@@ -63,12 +63,12 @@ func (s *Server) listTaxPackages(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) reloadTaxPackages(w http.ResponseWriter, r *http.Request) {
 	if err := s.taxEngine.Reload(r.Context()); err != nil {
-		writeTaxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	packages, err := s.taxEngine.ActivePackages(r.Context(), time.Now().UTC())
 	if err != nil {
-		writeTaxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, taxReloadResponse{Items: packages, ReloadedAt: time.Now().UTC()})
@@ -105,21 +105,8 @@ func (s *Server) listTaxLiabilities(w http.ResponseWriter, r *http.Request) {
 
 	summaries, err := s.taxStore.Liabilities(r.Context(), filter)
 	if err != nil {
-		writeTaxError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, taxLiabilitiesResponse{Items: summaries})
-}
-
-func writeTaxError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, tax.ErrInvalidContext), errors.Is(err, tax.ErrInvalidAmount), errors.Is(err, tax.ErrInvalidCalculation):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid tax calculation input", err.Error())
-	case errors.Is(err, tax.ErrNotImplemented):
-		platformhttp.WriteError(w, http.StatusNotImplemented, "tax engine is not configured", nil)
-	case errors.Is(err, tax.ErrInvalidPackage):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid tax rule package", err.Error())
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "tax operation failed", nil)
-	}
 }

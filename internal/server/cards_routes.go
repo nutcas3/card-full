@@ -1,10 +1,10 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"full_card/internal/issuing"
+	"full_card/internal/platformerrors"
 	"full_card/internal/platformhttp"
 )
 
@@ -27,7 +27,7 @@ func (s *Server) createCard(w http.ResponseWriter, r *http.Request) {
 	}
 	card, err := s.cards.CreateCard(r.Context(), input)
 	if err != nil {
-		writeCardError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusCreated, card)
@@ -45,7 +45,7 @@ func (s *Server) updateCardControls(w http.ResponseWriter, r *http.Request) {
 	}
 	card, err := s.cards.UpdateControls(r.Context(), r.PathValue("id"), controls)
 	if err != nil {
-		writeCardError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, card)
@@ -66,23 +66,8 @@ func (s *Server) transitionCard(w http.ResponseWriter, r *http.Request, status i
 	}
 	card, err := s.cards.UpdateCardStatus(r.Context(), r.PathValue("id"), status)
 	if err != nil {
-		writeCardError(w, err)
+		platformerrors.WriteHTTP(w, r, err)
 		return
 	}
 	platformhttp.WriteJSON(w, http.StatusOK, card)
-}
-
-func writeCardError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, issuing.ErrInvalidCard), errors.Is(err, issuing.ErrInvalidControls), errors.Is(err, issuing.ErrInvalidProgram):
-		platformhttp.WriteError(w, http.StatusUnprocessableEntity, "invalid card request", err.Error())
-	case errors.Is(err, issuing.ErrInvalidTransition):
-		platformhttp.WriteError(w, http.StatusConflict, "invalid card status transition", err.Error())
-	case errors.Is(err, issuing.ErrConflict):
-		platformhttp.WriteError(w, http.StatusConflict, "card conflict", err.Error())
-	case errors.Is(err, issuing.ErrNotFound):
-		platformhttp.WriteError(w, http.StatusNotFound, "card resource not found", nil)
-	default:
-		platformhttp.WriteError(w, http.StatusInternalServerError, "card operation failed", nil)
-	}
 }
