@@ -49,6 +49,7 @@ type Service struct {
 	taxEngine  tax.Engine
 	taxStore   *tax.SQLStore
 	accounts   AcquirerAccounts
+	fx         *FXConfig
 }
 
 func NewService(db *bun.DB, merchants *SQLStore, ledgerService ledger.Service, authorizer Authorizer, taxEngine tax.Engine, taxStore *tax.SQLStore, accounts AcquirerAccounts) *Service {
@@ -215,13 +216,46 @@ func (s *Service) Capture(ctx context.Context, request CaptureRequest) (Transact
 }
 
 func (s *Service) postCaptureJournal(ctx context.Context, merchant Merchant, txn Transaction, waterfall FeeWaterfall, request CaptureRequest) (string, error) {
+	occurredAt := occurredOrNow(request.OccurredAt)
+	// Cross-currency presentments convert the merchant credit into the
+	// settlement account's asset at the capture-time rate — the pass-through
+	// model: merchants bear rate movement, the rate is recorded for audit.
+	settlementAsset := txn.AssetCode
+	settlementScale := int32(2)
+	if account, err := s.ledger.GetAccount(ctx, merchant.SettlementAccountID); err == nil {
+		settlementAsset = account.AssetCode
+		if asset, assetErr := s.ledger.GetAsset(ctx, account.AssetCode); assetErr == nil {
+			settlementScale = asset.Scale
+		}
+	}
+	conversion, err := s.planConversion(ctx, txn.AssetCode, settlementAsset, settlementScale, waterfall.NetPayable, waterfall.ReserveAmount, occurredAt)
+	if err != nil {
+		return "", platformerrors.E("acquiring.capture.plan_conversion", err)
+	}
+	schemeNet := waterfall.Gross.Sub(waterfall.InterchangeCost).Sub(waterfall.SchemeCost)
 	postings := []ledger.Posting{
-		{AccountID: s.accounts.SchemeReceivableAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionDebit, Amount: waterfall.Gross.Sub(waterfall.InterchangeCost).Sub(waterfall.SchemeCost)},
-		{AccountID: merchant.SettlementAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: waterfall.NetPayable},
+		{AccountID: s.accounts.SchemeReceivableAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionDebit, Amount: schemeNet},
 		{AccountID: s.accounts.RevenueAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: waterfall.AcquirerMarkup.Add(waterfall.GatewayFee)},
 	}
-	if waterfall.ReserveAmount.IsPositive() && merchant.ReserveAccountID != "" {
-		postings = append(postings, ledger.Posting{AccountID: merchant.ReserveAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: waterfall.ReserveAmount})
+	if conversion == nil {
+		postings = append(postings, ledger.Posting{AccountID: merchant.SettlementAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: waterfall.NetPayable})
+		if waterfall.ReserveAmount.IsPositive() && merchant.ReserveAccountID != "" {
+			postings = append(postings, ledger.Posting{AccountID: merchant.ReserveAccountID, AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: waterfall.ReserveAmount})
+		}
+	} else {
+		postings = append(postings,
+			ledger.Posting{AccountID: s.fx.positionFor(txn.AssetCode), AssetCode: txn.AssetCode, Direction: ledger.PostingDirectionCredit, Amount: conversion.positionTxnAmount},
+			ledger.Posting{AccountID: s.fx.positionFor(conversion.settlementAsset), AssetCode: conversion.settlementAsset, Direction: ledger.PostingDirectionDebit, Amount: conversion.positionSettlement},
+			ledger.Posting{AccountID: merchant.SettlementAccountID, AssetCode: conversion.settlementAsset, Direction: ledger.PostingDirectionCredit, Amount: conversion.netSettlement},
+		)
+		if conversion.reserveSettlement.IsPositive() && merchant.ReserveAccountID != "" {
+			postings = append(postings, ledger.Posting{AccountID: merchant.ReserveAccountID, AssetCode: conversion.settlementAsset, Direction: ledger.PostingDirectionCredit, Amount: conversion.reserveSettlement})
+		} else if waterfall.ReserveAmount.IsPositive() && merchant.ReserveAccountID != "" {
+			// reserve converts to zero at scale: keep it in the position leg
+			// rather than silently dropping merchant funds — the position
+			// debit already equals the converted credits, so the unconverted
+			// remainder stays as house position until reserve release.
+		}
 	}
 	sequencePostings(postings)
 	journal, err := s.ledger.PostJournal(ctx, ledger.JournalEntry{
@@ -230,17 +264,8 @@ func (s *Service) postCaptureJournal(ctx context.Context, merchant Merchant, txn
 		ReferenceType:  "acquiring_transaction",
 		ReferenceID:    txn.ID,
 		Status:         ledger.JournalStatusPosted,
-		OccurredAt:     occurredOrNow(request.OccurredAt),
-		Metadata: map[string]any{
-			"capture_key":      request.IdempotencyKey,
-			"gross":            waterfall.Gross.String(),
-			"mdr_fee":          waterfall.MDRFee.String(),
-			"interchange_cost": waterfall.InterchangeCost.String(),
-			"scheme_cost":      waterfall.SchemeCost.String(),
-			"acquirer_markup":  waterfall.AcquirerMarkup.String(),
-			"gateway_fee":      waterfall.GatewayFee.String(),
-			"reserve_amount":   waterfall.ReserveAmount.String(),
-		},
+		OccurredAt:     occurredAt,
+		Metadata:       captureMetadata(request, waterfall, conversion),
 	}, postings)
 	if err != nil {
 		return "", platformerrors.E("acquiring.capture.post_journal", err)
