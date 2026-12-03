@@ -64,3 +64,17 @@ func (s *DecisionService) ExpireAuthorizations(ctx context.Context, now time.Tim
 	}
 	return expired, nil
 }
+
+// ReverseByNetworkReference reverses the authorization matching a network
+// reversal's STAN/RRN, the only correlation inbound reversals carry.
+func (s *DecisionService) ReverseByNetworkReference(ctx context.Context, cardID, stan, rrn string) error {
+	authorization, err := authorizationByNetworkReference(ctx, s.db, cardID, stan, rrn)
+	if err != nil {
+		return err
+	}
+	_, err = s.Reverse(ctx, authorization.ID)
+	if err != nil && errors.Is(err, ErrInvalidAuthorizationState) {
+		return nil // already reversed or cleared — network retries converge
+	}
+	return err
+}

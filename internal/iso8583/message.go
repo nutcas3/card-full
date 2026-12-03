@@ -108,6 +108,20 @@ func (p Profile) Decode(data []byte) (*Message, error) {
 		return nil, fmt.Errorf("%w: truncated bitmap", ErrMalformed)
 	}
 	bitmap := data[4 : 4+bitmapLength]
+	if bitmapLength == 16 {
+		secondaryEmpty := true
+		for _, b := range bitmap[8:] {
+			if b != 0 {
+				secondaryEmpty = false
+				break
+			}
+		}
+		if secondaryEmpty {
+			// non-canonical encoding: the secondary bitmap indicator is only
+			// legitimate when fields above 64 are actually present
+			return nil, fmt.Errorf("%w: secondary bitmap present but empty", ErrMalformed)
+		}
+	}
 	message := NewMessage(mti)
 	offset := 4 + bitmapLength
 	for bit := 1; bit < bitmapLength*8; bit++ {
@@ -184,7 +198,13 @@ func decodeField(spec FieldSpec, field int, data []byte) (string, int, error) {
 		if len(data) < width {
 			return "", 0, fmt.Errorf("%w: field %d truncated length prefix", ErrMalformed, field)
 		}
-		parsed, err := strconv.Atoi(string(data[:width]))
+		prefix := string(data[:width])
+		for _, digit := range prefix {
+			if digit < '0' || digit > '9' {
+				return "", 0, fmt.Errorf("%w: field %d non-numeric length prefix", ErrMalformed, field)
+			}
+		}
+		parsed, err := strconv.Atoi(prefix)
 		if err != nil {
 			return "", 0, fmt.Errorf("%w: field %d non-numeric length prefix", ErrMalformed, field)
 		}

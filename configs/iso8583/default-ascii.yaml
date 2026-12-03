@@ -1,0 +1,27 @@
+# Default ASCII ISO 8583 profile — mirrored from DefaultProfile().
+# Production deployments replace this with network-certified layouts.
+name: default-ascii
+fields:
+  2: {encoding: ascii, length: llvar, max_bytes: 19}
+  3: {encoding: ascii, length: fixed, max_bytes: 6}
+  4: {encoding: ascii, length: fixed, max_bytes: 12}
+  7: {encoding: ascii, length: fixed, max_bytes: 10}
+  11: {encoding: ascii, length: fixed, max_bytes: 6}
+  12: {encoding: ascii, length: fixed, max_bytes: 6}
+  13: {encoding: ascii, length: fixed, max_bytes: 4}
+  14: {encoding: ascii, length: fixed, max_bytes: 4}
+  18: {encoding: ascii, length: fixed, max_bytes: 4}
+  22: {encoding: ascii, length: fixed, max_bytes: 3}
+  25: {encoding: ascii, length: fixed, max_bytes: 2}
+  32: {encoding: ascii, length: llvar, max_bytes: 11}
+  37: {encoding: ascii, length: fixed, max_bytes: 12}
+  38: {encoding: ascii, length: fixed, max_bytes: 6}
+  39: {encoding: ascii, length: fixed, max_bytes: 2}
+  41: {encoding: ascii, length: fixed, max_bytes: 8}
+  42: {encoding: ascii, length: fixed, max_bytes: 15}
+  43: {encoding: ascii, length: fixed, max_bytes: 40}
+  49: {encoding: ascii, length: fixed, max_bytes: 3}
+  70: {encoding: ascii, length: fixed, max_bytes: 3}
+  90: {encoding: ascii, length: fixed, max_bytes: 42}
+  102: {encoding: ascii, length: llvar, max_bytes: 28}
+  104: {encoding: ascii, length: lllvar, max_bytes: 100}

@@ -122,6 +122,10 @@ func (s *SQLStore) GetCard(ctx context.Context, id string) (Card, error) {
 	return card, err
 }
 
+func (s *SQLStore) GetCardByTokenRef(ctx context.Context, tokenRef string) (Card, error) {
+	return scanCard(s.db.QueryRowContext(ctx, `SELECT `+cardColumns+` FROM cards WHERE token_ref = ?`, tokenRef))
+}
+
 func (s *SQLStore) UpdateCardStatus(ctx context.Context, id string, status CardStatus) (Card, error) {
 	card, err := s.GetCard(ctx, id)
 	if err != nil {

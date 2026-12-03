@@ -3,6 +3,7 @@ package iso8583
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -110,12 +111,13 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
 // correlation, reconnect, heartbeat, and timeout classification. One
 // in-flight request at a time per connection — the classic sync model.
 type Client struct {
-	profile Profile
-	address string
-	timeout time.Duration
-	mu      sync.Mutex
-	conn    net.Conn
-	reader  *bufio.Reader
+	profile   Profile
+	address   string
+	timeout   time.Duration
+	tlsConfig *tls.Config // nil means plaintext — sandbox simulators only
+	mu        sync.Mutex
+	conn      net.Conn
+	reader    *bufio.Reader
 }
 
 func NewClient(profile Profile, address string, timeout time.Duration) *Client {
@@ -129,7 +131,14 @@ func (c *Client) connect() error {
 	if c.conn != nil {
 		return nil
 	}
-	conn, err := net.DialTimeout("tcp", c.address, 5*time.Second)
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	var conn net.Conn
+	var err error
+	if c.tlsConfig != nil {
+		conn, err = tls.DialWithDialer(dialer, "tcp", c.address, c.tlsConfig)
+	} else {
+		conn, err = dialer.Dial("tcp", c.address)
+	}
 	if err != nil {
 		return err
 	}
@@ -206,6 +215,29 @@ func (c *Client) Heartbeat(ctx context.Context, stan string) error {
 	request := NewMessage("0800").Set(11, stan).Set(70, "301")
 	_, err := c.Send(ctx, request)
 	return err
+}
+
+// SignOn performs the network logon exchange (0800 with network management
+// information code 001); SignOff uses code 002. Networks typically require
+// sign-on before traffic and key-exchange flows layered on top.
+func (c *Client) SignOn(ctx context.Context, stan string) error {
+	request := NewMessage("0800").Set(11, stan).Set(70, "001")
+	_, err := c.Send(ctx, request)
+	return err
+}
+
+func (c *Client) SignOff(ctx context.Context, stan string) error {
+	request := NewMessage("0800").Set(11, stan).Set(70, "002")
+	_, err := c.Send(ctx, request)
+	return err
+}
+
+// WithTLS configures mutual TLS for the connection; the config must carry
+// the client certificate and the network's CA. Never constructed
+// implicitly — certificate material comes from deployment configuration.
+func (c *Client) WithTLS(config *tls.Config) *Client {
+	c.tlsConfig = config
+	return c
 }
 
 func (c *Client) Close() error {
