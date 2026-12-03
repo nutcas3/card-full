@@ -107,6 +107,10 @@ Environment variables (see `internal/config`):
 | `DB_SCHEMA` | `public` | Schema/search path |
 | `TAX_RULES_PATH` | `configs/tax_rules` | Tax rule package directory |
 | `ISO8583_PROFILE_PATH` | `configs/iso8583` | ISO 8583 profile directory |
+| `OIDC_ISSUER` | _(empty)_ | OIDC issuer for JWT operator authentication |
+| `OIDC_AUDIENCE` | _(empty)_ | OIDC audience enforced on bearer tokens |
+| `OIDC_JWKS_URL` | _(empty)_ | JWKS endpoint for token signature validation |
+| `AUTH_DISABLED` | `false` | Development-only escape hatch disabling authentication |
 | `MIGRATIONS_PATH` | `migrations` | SQL migration directory |
 | `SHUTDOWN_TIMEOUT` | `5s` | Graceful shutdown budget |
 
