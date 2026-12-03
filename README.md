@@ -46,8 +46,9 @@ PesaLink payouts, e-invoicing, and three-way reconciliation.
 | Payout orchestration, PesaLink adapter + simulator | Implemented |
 | Invoicing with eTIMS-style authority simulator | Implemented |
 | Three-way reconciliation with break classification | Implemented |
-| ISO 8583 switching and simulator | Planned (profiles in `configs/iso8583`) |
-| FX, stablecoin treasury settlement | Planned |
+| ISO 8583 switching and simulator | Implemented — configurable profiles, bitmap codec, persistent client/server, reversal service, deterministic simulator |
+| FX conversion and variance | Implemented — quotes with TTL, auth-estimate vs clearing-actual separation, realized variance journals |
+| Stablecoin treasury | Implemented — provider port, KYT screening, finality/confirmation tracking, simulator |
 
 ## Issuing authorization decisioning
 
